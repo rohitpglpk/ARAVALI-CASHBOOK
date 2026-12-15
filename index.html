@@ -1,0 +1,3646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1B365D" />
+<title>ARAWALI MARBLES — Daily Cash & Expense Register</title>
+
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<style>
+  :root {
+    --navy-dark: #1B365D;
+    --slate-sub: #2C4D75;
+    --income-hdr: #1E6B52;
+    --income-light: #EBF5F0;
+    --income-zebra: #F6FAF8;
+    --exp-hdr: #9E2A2B;
+    --exp-light: #FCEEEE;
+    --exp-zebra: #FDF7F7;
+    --card-bg: #F4F7FA;
+    --card-border: #C5D3E0;
+    --border-light: #D9E1E8;
+    --text-dark: #1F2937;
+    --text-muted: #5A6B7C;
+    --gold-bg: #FFF8E7;
+    --gold-tx: #9A6700;
+    --blue-hdr: #0369A1;
+    --blue-bg: #E0F2FE;
+    --green-hdr: #15803D;
+    --green-bg: #DCFCE7;
+    --red-bg: #FEE2E2;
+    --red-tx: #B91C1C;
+    --white: #FFFFFF;
+    --radius: 8px;
+    --shadow-sm: 0 1px 3px rgba(27,54,93,0.10);
+    --shadow-md: 0 4px 14px rgba(27,54,93,0.14);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: 'Segoe UI', Calibri, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    background: #EEF2F6;
+    color: var(--text-dark);
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    padding-bottom: 72px;
+    text-align: center;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+
+  /* ==================== APP SHELL (HIDDEN UNTIL LOGIN) ==================== */
+  #appShell {
+    display: none;
+  }
+  #appShell.unlocked {
+    display: block;
+  }
+
+  /* ==================== FLAGSHIP LUXURY OPENING SPLASH ==================== */
+  #splashScreen {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 9999;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 42%, rgba(27, 54, 93, 0.72) 0%, rgba(10, 15, 30, 0.94) 58%, #050811 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(16px, 3vh, 28px);
+    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    overflow: hidden;
+    touch-action: none;
+    transition: opacity 0.65s cubic-bezier(0.4, 0, 0.2, 1), transform 0.65s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.65s ease;
+  }
+  #splashScreen.hide {
+    opacity: 0;
+    transform: scale(1.04);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #luxCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .lux-aura {
+    position: absolute;
+    width: min(480px, 96vw);
+    height: min(480px, 96vw);
+    top: 44%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(245, 197, 99, 0.24) 0%, rgba(30, 107, 82, 0.14) 40%, transparent 72%);
+    filter: blur(28px);
+    z-index: 1;
+    animation: auraBreathe 3.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes auraBreathe {
+    0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.72; }
+    50%      { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  }
+
+  /* Centerpiece Emblem + Title */
+  .lux-center {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 520px;
+  }
+  .lux-crest-stage {
+    position: relative;
+    width: min(224px, 56vw);
+    height: min(224px, 56vw);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+  .lux-ring-outer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.5px dashed rgba(245, 197, 99, 0.42);
+    animation: spinCW 24s linear infinite, ringPop 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .lux-ring-inner {
+    position: absolute;
+    inset: 11px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(245, 197, 99, 0.20);
+    border-top-color: #F5C563;
+    border-bottom-color: #34D399;
+    animation: spinCCW 10s linear infinite, ringPop 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
+  }
+  @keyframes spinCW  { to { transform: rotate(360deg); } }
+  @keyframes spinCCW { to { transform: rotate(-360deg); } }
+  @keyframes ringPop {
+    0%   { opacity: 0; transform: scale(0.5); }
+    100% { opacity: 1; }
+  }
+
+  .lux-shield {
+    position: relative;
+    width: 75%;
+    height: 75%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 24%, #1C2D4A 0%, #0C1528 58%, #060A14 100%);
+    border: 2px solid rgba(245, 197, 99, 0.78);
+    box-shadow:
+      0 22px 54px rgba(0, 0, 0, 0.72),
+      0 0 40px rgba(245, 197, 99, 0.28),
+      inset 0 2px 6px rgba(255, 244, 214, 0.32),
+      inset 0 -8px 18px rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    transform: scale(0.45);
+    opacity: 0;
+    animation: shieldPop 0.85s cubic-bezier(0.18, 1.15, 0.32, 1) 0.15s forwards;
+  }
+  @keyframes shieldPop {
+    0%   { transform: scale(0.42) rotate(-8deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  .lux-shield::after {
+    content: "";
+    position: absolute;
+    top: -40%;
+    left: -130%;
+    width: 70%;
+    height: 180%;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 248, 224, 0.36) 50%, transparent 80%);
+    transform: rotate(18deg);
+    animation: glintSweep 2.8s ease-in-out 1.0s infinite;
+  }
+  @keyframes glintSweep {
+    0%   { left: -130%; }
+    45%  { left: 155%; }
+    100% { left: 155%; }
+  }
+
+  .lux-svg {
+    width: 90%;
+    height: 90%;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 3px 10px rgba(245, 197, 99, 0.38));
+  }
+  .lux-flourish-draw {
+    stroke-dasharray: 320;
+    stroke-dashoffset: 320;
+    animation: drawGold 1.15s cubic-bezier(0.25, 0.9, 0.3, 1) 0.45s forwards;
+  }
+  .lux-monogram-pop {
+    opacity: 0;
+    transform-origin: center;
+    animation: monogramPop 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.72s forwards;
+  }
+  .lux-fill-fade {
+    opacity: 0;
+    animation: fillIn 0.7s ease 1.15s forwards;
+  }
+  @keyframes drawGold { to { stroke-dashoffset: 0; } }
+  @keyframes fillIn   { to { opacity: 1; } }
+  @keyframes monogramPop {
+    0%   { opacity: 0; transform: scale(0.76); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  .lux-brand-name {
+    font-size: clamp(26px, 7.2vw, 44px);
+    font-weight: 900;
+    letter-spacing: clamp(3px, 1.2vw, 7px);
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #C8963E 0%, #FFF1C1 28%, #F5C563 50%, #FFF8E1 72%, #C8963E 100%);
+    background-size: 240% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 4px 18px rgba(245, 197, 99, 0.35));
+    opacity: 0;
+    transform: translateY(16px);
+    animation: titleReveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.9s forwards, goldShimmer 3.2s linear 1.1s infinite;
+  }
+  @keyframes titleReveal {
+    0%   { opacity: 0; transform: translateY(16px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes goldShimmer {
+    0%   { background-position: 0% center; }
+    100% { background-position: 240% center; }
+  }
+
+  .lux-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: min(290px, 76vw);
+    margin: 12px auto 10px;
+    opacity: 0;
+    animation: fillIn 0.7s ease 1.25s forwards;
+  }
+  .lux-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245, 197, 99, 0.85), transparent);
+  }
+  .lux-diamond {
+    width: 8px;
+    height: 8px;
+    background: #F5C563;
+    transform: rotate(45deg);
+    box-shadow: 0 0 12px rgba(245, 197, 99, 0.9);
+  }
+
+  .lux-tagline {
+    font-size: clamp(10.5px, 2.7vw, 13px);
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #B8C7E0;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: titleReveal 0.7s ease 1.4s forwards;
+  }
+
+  /* Bottom Loader & Credit */
+  .lux-bottom {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    opacity: 0;
+    animation: titleReveal 0.7s ease 0.75s forwards;
+  }
+  .lux-progress-wrap { width: 100%; }
+  .lux-progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #94A3B8;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .lux-pct { color: #F5C563; font-weight: 800; }
+  .lux-bar-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+  .lux-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #1E6B52, #F5C563, #FFF1C1);
+    box-shadow: 0 0 14px rgba(245, 197, 99, 0.75);
+    transition: width 0.12s linear;
+  }
+  .lux-credit-pill {
+    padding: 7px 18px;
+    border-radius: 99px;
+    background: rgba(245, 197, 99, 0.08);
+    border: 1px solid rgba(245, 197, 99, 0.34);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2.2px;
+    color: #DCE6F5;
+    text-transform: uppercase;
+  }
+  .lux-credit-pill span {
+    color: #F5C563;
+    text-shadow: 0 0 10px rgba(245, 197, 99, 0.55);
+  }
+
+  /* ==================== FRAMELESS OPEN-CANVAS LUXURY LOGIN PAGE ==================== */
+  #loginGate {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 8888;
+    background:
+      radial-gradient(ellipse 68% 52% at 22% 18%, rgba(245, 197, 99, 0.16) 0%, transparent 62%),
+      radial-gradient(ellipse 65% 55% at 82% 84%, rgba(30, 107, 82, 0.22) 0%, transparent 62%),
+      radial-gradient(ellipse 75% 60% at 50% 35%, #162542 0%, #090F1E 62%, #04070F 100%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(16px, env(safe-area-inset-top)) 20px max(14px, env(safe-area-inset-bottom));
+    overflow: hidden;
+    touch-action: none;
+  }
+  #loginGate.show {
+    display: flex;
+    animation: fadeGateIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes fadeGateIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  .login-open-wrap {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 390px;
+    margin: auto 0;
+    padding: 0 4px;
+    color: var(--white);
+    text-align: center;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    animation: cardFloatIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes cardFloatIn {
+    0%   { opacity: 0; transform: translateY(16px) scale(0.97); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .login-crest-wrap {
+    position: relative;
+    width: clamp(76px, 13vh, 108px);
+    height: clamp(76px, 13vh, 108px);
+    margin: 0 auto clamp(10px, 1.8vh, 16px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #1D3152 0%, #0B1325 65%, #050914 100%);
+    border: 2px solid rgba(245, 197, 99, 0.82);
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.65),
+      0 0 34px rgba(245, 197, 99, 0.30),
+      inset 0 1px 4px rgba(255, 244, 214, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .login-crest-wrap::after {
+    content: "";
+    position: absolute;
+    top: -40%;
+    left: -130%;
+    width: 70%;
+    height: 180%;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 248, 224, 0.34) 50%, transparent 80%);
+    transform: rotate(18deg);
+    animation: glintSweep 3.4s ease-in-out 0.8s infinite;
+  }
+  .login-crest-svg {
+    width: 90%;
+    height: 90%;
+    position: relative;
+    z-index: 2;
+  }
+  .login-title {
+    font-size: clamp(21px, 3.6vh, 30px);
+    font-weight: 900;
+    letter-spacing: clamp(2px, 0.8vw, 3.5px);
+    background: linear-gradient(90deg, #C8963E, #FFF3C4, #F5C563, #FFF3C4, #C8963E);
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 4px 16px rgba(245, 197, 99, 0.30));
+    animation: goldShimmer 4s linear infinite;
+    margin-bottom: 2px;
+  }
+  .login-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: min(210px, 60vw);
+    margin: clamp(6px, 1vh, 10px) auto;
+  }
+  .login-divider span {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245, 197, 99, 0.7), transparent);
+  }
+  .login-divider i {
+    width: 6px;
+    height: 6px;
+    background: #F5C563;
+    transform: rotate(45deg);
+    display: block;
+    box-shadow: 0 0 8px rgba(245, 197, 99, 0.85);
+  }
+  .login-sub {
+    font-size: clamp(9.5px, 1.4vh, 11px);
+    letter-spacing: 2.5px;
+    color: #9FB1CA;
+    font-weight: 700;
+    margin-bottom: clamp(14px, 2.8vh, 26px);
+    text-transform: uppercase;
+  }
+  .login-field {
+    margin-bottom: clamp(10px, 1.8vh, 16px);
+    text-align: center;
+  }
+  .login-field label {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    color: #E8CA82;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  .login-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .login-ico {
+    position: absolute;
+    left: 14px;
+    width: 17px;
+    height: 17px;
+    stroke: #C8A252;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+    opacity: 0.92;
+  }
+  .login-input {
+    width: 100%;
+    height: clamp(44px, 6.4vh, 52px);
+    border-radius: 14px;
+    border: 1.5px solid rgba(245, 197, 99, 0.28);
+    background: rgba(8, 13, 28, 0.64);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    padding: 0 44px;
+    outline: none;
+    letter-spacing: 1px;
+    transition: border-color 0.22s, box-shadow 0.22s, background 0.22s;
+  }
+  .login-input::placeholder {
+    color: #6B7F9E;
+    font-weight: 600;
+    letter-spacing: 1.4px;
+    font-size: 13px;
+  }
+  .login-input:focus {
+    border-color: #F5C563;
+    background: rgba(8, 14, 30, 0.90);
+    box-shadow: 0 0 0 3.5px rgba(245, 197, 99, 0.20), 0 0 22px rgba(245, 197, 99, 0.16);
+  }
+  .eye-btn {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #9FB1CA;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .eye-btn:hover { color: #F5C563; }
+  .login-btn {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: clamp(44px, 6.4vh, 52px);
+    margin-top: clamp(6px, 1.2vh, 12px);
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #B88228 0%, #F5C563 45%, #FFE7A8 55%, #C99132 100%);
+    color: #080E1D;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 2.6px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 12px 30px rgba(245, 197, 99, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    transition: transform 0.14s, box-shadow 0.2s;
+  }
+  .login-btn::after {
+    content: "";
+    position: absolute;
+    top: -50%;
+    left: -120%;
+    width: 55%;
+    height: 200%;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.5) 50%, transparent 80%);
+    transform: rotate(18deg);
+    animation: glintSweep 3.2s ease-in-out 1.2s infinite;
+  }
+  .login-btn:hover { box-shadow: 0 14px 36px rgba(245, 197, 99, 0.46); }
+  .login-btn:active { transform: scale(0.98); }
+  .login-err {
+    min-height: 18px;
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #FCA5A5;
+  }
+  .login-footer-info {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 440px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(245, 197, 99, 0.16);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .login-dev-line {
+    font-size: 10.5px;
+    letter-spacing: 2.2px;
+    color: #CBD5E1;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .login-dev-line span { color: #F5C563; }
+  .login-contact-line {
+    font-size: 11px;
+    color: #9FB1CA;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+  }
+  .login-contact-line a {
+    color: #E2C785;
+    text-decoration: none;
+    font-weight: 700;
+  }
+  .login-contact-line a:hover { text-decoration: underline; }
+  .login-copy-line {
+    font-size: 10px;
+    color: #6B7F9E;
+    letter-spacing: 0.8px;
+    font-weight: 600;
+  }
+  @keyframes shakeCard {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
+  }
+  .shake { animation: shakeCard 0.35s ease; }
+
+  /* ==================== 5-SECOND POST-LOGIN LOADING OVERLAY ==================== */
+  #postLoginLoader {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    background:
+      radial-gradient(ellipse 75% 58% at 50% 42%, rgba(27, 54, 93, 0.85) 0%, rgba(10, 15, 30, 0.96) 58%, #04070F 100%);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+    color: #FFFFFF;
+    text-align: center;
+  }
+  #postLoginLoader.show {
+    display: flex;
+    animation: fadeGateIn 0.35s ease forwards;
+  }
+  .pl-ring-wrap {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pl-ring-outer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid rgba(245, 197, 99, 0.16);
+    border-top-color: #F5C563;
+    border-right-color: #34D399;
+    animation: spinCW 1.1s linear infinite;
+  }
+  .pl-ring-inner {
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    border: 2px dashed rgba(245, 197, 99, 0.45);
+    animation: spinCCW 3.2s linear infinite;
+  }
+  .pl-sec-num {
+    font-size: 24px;
+    font-weight: 900;
+    color: #F5C563;
+    letter-spacing: 1px;
+    text-shadow: 0 0 14px rgba(245, 197, 99, 0.65);
+  }
+  .pl-welcome {
+    font-size: 19px;
+    font-weight: 900;
+    letter-spacing: 2.2px;
+    background: linear-gradient(90deg, #C8963E, #FFF1C1, #F5C563);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-transform: uppercase;
+  }
+  .pl-status {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #9FB1CA;
+    text-transform: uppercase;
+  }
+  .pl-bar-wrap {
+    width: min(290px, 80vw);
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.10);
+    overflow: hidden;
+  }
+  .pl-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #1E6B52, #F5C563, #FFF1C1);
+    box-shadow: 0 0 14px rgba(245, 197, 99, 0.8);
+    transition: width 0.1s linear;
+  }
+
+  /* Visible Logout Button in App Header (Desktop + Mobile) */
+  .logout-top-btn {
+    background: rgba(158, 42, 43, 0.92);
+    color: #FFFFFF;
+    border: 1px solid rgba(252, 165, 165, 0.45);
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s;
+  }
+  .logout-top-btn:hover { background: #B91C1C; }
+
+  /* Subtle App Footer (Copyright & Contact) */
+  .app-footer {
+    max-width: 1560px;
+    margin: 10px auto 0;
+    padding: 12px 14px 16px;
+    border-top: 1px solid var(--border-light);
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .app-footer a {
+    color: var(--navy-dark);
+    text-decoration: none;
+    font-weight: 700;
+  }
+  .app-footer a:hover { text-decoration: underline; }
+
+  /* ==================== HEADER & METADATA ==================== */
+  .app-header { position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow-md); background: var(--white); }
+  .brand-banner {
+    background: var(--navy-dark); color: var(--white); padding: 10px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #1E3356, #0A1224);
+    border: 1.5px solid #F5C563;
+    color: #F5C563;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 13px; letter-spacing: 0.4px; flex-shrink: 0;
+    box-shadow: 0 0 10px rgba(245, 197, 99, 0.25);
+  }
+  .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .top-nav-btn {
+    background: rgba(255,255,255,0.13); color: var(--white);
+    border: 1px solid rgba(255,255,255,0.22); border-radius: 6px;
+    padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .top-nav-btn:hover, .top-nav-btn.active { background: rgba(255,255,255,0.28); }
+  .admin-pill {
+    background: #15803D; border-color: #4ADE80; color: #FFFFFF;
+    font-size: 11px; padding: 4px 8px; border-radius: 99px;
+    display: none; align-items: center; gap: 4px; font-weight: 700;
+  }
+  .admin-pill.on { display: inline-flex; }
+  .sync-pill {
+    font-size: 11px; padding: 4px 9px; border-radius: 99px;
+    display: inline-flex; align-items: center; gap: 4px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.28); white-space: nowrap;
+  }
+  .sync-pill.live { background: rgba(21,128,61,0.92); border-color: #4ADE80; color: #FFFFFF; }
+  .sync-pill.syncing { background: rgba(154,103,0,0.92); border-color: #FDE68A; color: #FFFFFF; }
+  .sync-pill.offline { background: rgba(158,42,43,0.92); border-color: #FCA5A5; color: #FFFFFF; }
+
+  .meta-bar {
+    background: var(--slate-sub); color: var(--white); padding: 7px 14px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .meta-group { display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; }
+  .meta-label { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #DBEAFE; }
+  .date-nav-btn {
+    background: rgba(255,255,255,0.15); color: var(--white);
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 5px;
+    width: 28px; height: 28px; font-weight: 700; cursor: pointer; font-size: 12px;
+  }
+  .date-nav-btn:hover { background: rgba(255,255,255,0.28); }
+  .date-input {
+    background: var(--white); color: var(--navy-dark); border: none; border-radius: 5px;
+    padding: 4px 8px; font-size: 13px; font-weight: 700; height: 28px; text-align: center; outline: none;
+  }
+  .today-btn { background: #0369A1; color: var(--white); border: none; border-radius: 5px; padding: 0 9px; height: 28px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .opening-input {
+    background: var(--gold-bg); color: var(--navy-dark); border: 1.5px solid #E5C77E;
+    border-radius: 5px; padding: 4px 8px; font-size: 13px; font-weight: 800;
+    width: 118px; height: 28px; text-align: center; outline: none;
+  }
+  .carry-btn {
+    background: rgba(255,248,231,0.18); color: #FDE68A;
+    border: 1px solid rgba(253,230,138,0.45); border-radius: 5px;
+    padding: 0 8px; height: 28px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .carry-btn:hover { background: rgba(255,248,231,0.3); }
+
+  /* ==================== 6 LIVE KPI CARDS ==================== */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+    padding: 10px 14px; background: var(--white); border-bottom: 1px solid var(--border-light);
+  }
+  .kpi-card { border: 1px solid var(--card-border); border-radius: 7px; overflow: hidden; text-align: center; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; }
+  .kpi-hdr { color: var(--white); font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; padding: 5px 6px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 7px 6px; }
+  .kpi-val { font-size: 17px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+  .kpi-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; font-weight: 600; }
+
+  .kpi-cash .kpi-hdr { background: var(--income-hdr); }
+  .kpi-cash .kpi-body { background: var(--income-light); color: var(--income-hdr); }
+  .kpi-paytm .kpi-hdr { background: var(--blue-hdr); }
+  .kpi-paytm .kpi-body { background: var(--blue-bg); color: var(--blue-hdr); }
+  .kpi-totrec .kpi-hdr { background: var(--navy-dark); }
+  .kpi-totrec .kpi-body { background: var(--card-bg); color: var(--navy-dark); }
+  .kpi-exp .kpi-hdr { background: var(--exp-hdr); }
+  .kpi-exp .kpi-body { background: var(--exp-light); color: var(--exp-hdr); }
+  .kpi-netcash .kpi-hdr { background: var(--green-hdr); }
+  .kpi-netcash .kpi-body { background: var(--green-bg); color: var(--green-hdr); }
+  .kpi-overall .kpi-hdr { background: var(--slate-sub); }
+  .kpi-overall .kpi-body { background: var(--gold-bg); color: var(--gold-tx); }
+  .kpi-negative .kpi-body { background: var(--red-bg) !important; color: var(--red-tx) !important; }
+
+  /* ==================== MAIN VIEWS ==================== */
+  .main-container { max-width: 1560px; margin: 0 auto; padding: 12px 14px 24px; }
+  .view-section { display: none; }
+  .view-section.active { display: block; }
+
+  .mobile-pane-tabs { display: none; gap: 6px; margin-bottom: 10px; }
+  .pane-tab-btn {
+    flex: 1; padding: 9px 6px; border-radius: 7px; border: 1.5px solid var(--card-border);
+    background: var(--white); font-weight: 700; font-size: 12px; cursor: pointer; color: var(--text-dark); text-align: center;
+  }
+  .pane-tab-btn.active-rec { background: var(--income-hdr); border-color: var(--income-hdr); color: var(--white); }
+  .pane-tab-btn.active-exp { background: var(--exp-hdr); border-color: var(--exp-hdr); color: var(--white); }
+  .pane-tab-btn.active-both { background: var(--navy-dark); border-color: var(--navy-dark); color: var(--white); }
+
+  .register-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .panel-card { background: var(--white); border-radius: var(--radius); border: 1px solid var(--card-border); box-shadow: var(--shadow-sm); overflow: hidden; }
+  .panel-hdr { color: var(--white); padding: 9px 12px; font-size: 13px; font-weight: 800; letter-spacing: 0.4px; display: flex; align-items: center; justify-content: space-between; }
+  .panel-hdr.rec-hdr { background: var(--income-hdr); }
+  .panel-hdr.exp-hdr { background: var(--exp-hdr); }
+  .panel-count-pill { background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+
+  .entry-form {
+    padding: 10px; border-bottom: 1.5px solid var(--border-light);
+    display: grid; grid-template-columns: 110px 92px 1fr 125px auto; gap: 7px; align-items: end; position: relative;
+  }
+  .entry-form.rec-form { background: var(--income-light); }
+  .entry-form.exp-form { background: var(--exp-light); }
+  .field-wrap { display: flex; flex-direction: column; gap: 3px; position: relative; min-width: 0; }
+  .field-wrap label {
+    font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;
+    letter-spacing: 0.3px; display: flex; justify-content: center; align-items: center; gap: 4px;
+  }
+  .autofill-tag { font-size: 9.5px; color: var(--green-hdr); font-weight: 800; display: none; }
+  .autofill-tag.show { display: inline; }
+  .field-input, .field-select {
+    width: 100%; height: 34px; padding: 0 8px; border: 1px solid #B8C7D6; border-radius: 5px;
+    font-size: 13px; font-weight: 600; color: var(--text-dark); background: var(--white); text-align: center; outline: none;
+  }
+  .field-input:focus, .field-select:focus { border-color: var(--navy-dark); box-shadow: 0 0 0 2px rgba(27,54,93,0.14); }
+  .add-btn { height: 34px; padding: 0 14px; border: none; border-radius: 5px; color: var(--white); font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .add-btn.rec-btn { background: var(--income-hdr); }
+  .add-btn.rec-btn:hover { background: #16523E; }
+  .add-btn.exp-btn { background: var(--exp-hdr); }
+  .add-btn.exp-btn:hover { background: #7E2021; }
+
+  .suggest-box {
+    position: absolute; top: 100%; left: 0; right: 0; background: var(--white);
+    border: 1px solid var(--navy-dark); border-radius: 6px; box-shadow: var(--shadow-md);
+    z-index: 50; max-height: 170px; overflow-y: auto; display: none;
+  }
+  .suggest-box.open { display: block; }
+  .suggest-item { padding: 7px 10px; font-size: 12px; cursor: pointer; display: flex; justify-content: center; gap: 10px; border-bottom: 1px solid #F1F5F9; }
+  .suggest-item:hover { background: #EBF5F0; }
+  .suggest-mob { font-weight: 700; color: var(--navy-dark); }
+  .suggest-name { color: var(--text-dark); font-weight: 600; }
+
+  /* ==================== TABLES (ALL CENTERED) ==================== */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table.reg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.reg-table thead th, table.reg-table tbody td, table.reg-table tfoot td { text-align: center !important; vertical-align: middle; }
+  table.reg-table thead th { padding: 8px 7px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 2px solid; white-space: nowrap; }
+  table.reg-table.rec-table thead th { background: var(--income-light); color: var(--income-hdr); border-bottom-color: var(--income-hdr); }
+  table.reg-table.exp-table thead th { background: var(--exp-light); color: var(--exp-hdr); border-bottom-color: var(--exp-hdr); }
+  table.reg-table tbody td { padding: 7px 7px; border-bottom: 1px solid var(--border-light); }
+  table.reg-table tfoot td { padding: 8px 7px; background: var(--navy-dark); color: var(--white); font-weight: 800; }
+  table.reg-table.rec-table tbody tr:nth-child(even) { background: var(--income-zebra); }
+  table.reg-table.exp-table tbody tr:nth-child(even) { background: var(--exp-zebra); }
+  table.reg-table tbody tr:hover { background: #EDF2F7; }
+
+  .td-sno { color: var(--text-muted); font-size: 11.5px; width: 42px; }
+  .td-amt { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .td-mode { width: 74px; }
+  .td-party { font-weight: 600; word-break: break-word; }
+  .td-mob { font-size: 12px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .td-act { white-space: nowrap; width: 68px; }
+
+  .mode-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+  .pill-Cash { background: var(--green-bg); color: var(--green-hdr); }
+  .pill-Paytm { background: var(--blue-bg); color: var(--blue-hdr); }
+
+  .icon-btn { border: none; background: transparent; cursor: pointer; padding: 3px 5px; border-radius: 4px; font-size: 13px; }
+  .icon-btn.edit-b { color: var(--blue-hdr); }
+  .icon-btn.edit-b:hover { background: var(--blue-bg); }
+  .icon-btn.del-b { color: var(--exp-hdr); }
+  .icon-btn.del-b:hover { background: var(--red-bg); }
+  .empty-state { text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 13px; }
+
+  /* ==================== SECTION BOXES & CONTROLS ==================== */
+  .section-box { background: var(--white); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 14px; }
+  .section-box-hdr {
+    background: var(--navy-dark); color: var(--white); padding: 10px 14px;
+    font-size: 13.5px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .hdr-btn-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .section-box-body { padding: 14px; }
+
+  /* Compact Orientation Select in Header/Cards */
+  .orient-select {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.16);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+  }
+  .orient-select option { color: #1B365D; background: #FFFFFF; }
+  .orient-select-light {
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1.5px solid var(--card-border);
+    background: var(--white);
+    color: var(--navy-dark);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .search-bar-row { display: grid; grid-template-columns: 1fr 145px 135px auto; gap: 8px; margin-bottom: 12px; }
+  .btn-primary { background: var(--navy-dark); color: var(--white); border: none; border-radius: 6px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-primary:hover { background: #142847; }
+  .btn-green { background: var(--income-hdr); color: var(--white); border: none; border-radius: 6px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-green:hover { background: #16523E; }
+  .btn-red { background: var(--exp-hdr); color: var(--white); border: none; border-radius: 6px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-red:hover { background: #7E2021; }
+  .btn-blue { background: var(--blue-hdr); color: var(--white); border: none; border-radius: 6px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-blue:hover { background: #025380; }
+  .btn-outline { background: var(--white); color: var(--navy-dark); border: 1.5px solid var(--card-border); border-radius: 6px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+
+  .summary-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+  .mini-stat { border: 1px solid var(--card-border); border-radius: 6px; padding: 7px 6px; text-align: center; }
+  .mini-stat .ms-lbl { font-size: 9.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; }
+  .mini-stat .ms-val { font-size: 15px; font-weight: 800; margin-top: 2px; }
+
+  .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .export-card { border: 1px solid var(--card-border); border-radius: 8px; padding: 14px; background: var(--card-bg); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+  .export-card h3 { font-size: 13.5px; color: var(--navy-dark); text-transform: uppercase; letter-spacing: 0.4px; }
+
+  .pin-lock-box { max-width: 340px; margin: 24px auto; background: var(--white); border: 1px solid var(--card-border); border-radius: 12px; padding: 24px 20px; text-align: center; box-shadow: var(--shadow-md); }
+  .pin-dots { display: flex; justify-content: center; gap: 12px; margin: 14px 0; }
+  .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--navy-dark); background: transparent; }
+  .pin-dot.filled { background: var(--navy-dark); }
+  .pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .pin-key { height: 46px; font-size: 18px; font-weight: 800; border: 1px solid var(--card-border); border-radius: 8px; background: var(--card-bg); color: var(--navy-dark); cursor: pointer; }
+  .pin-key:active { background: var(--navy-dark); color: var(--white); }
+
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 500; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { background: var(--white); border-radius: 10px; width: 100%; max-width: 440px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.28); }
+  .modal-hdr { background: var(--navy-dark); color: var(--white); padding: 12px 16px; font-weight: 800; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .modal-footer { padding: 12px 16px; background: var(--card-bg); display: flex; justify-content: center; gap: 8px; }
+
+  #toast {
+    position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1B365D; color: #FFFFFF; padding: 10px 18px; border-radius: 99px;
+    font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 900; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .bottom-nav {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
+    background: var(--navy-dark); z-index: 200; box-shadow: 0 -2px 10px rgba(0,0,0,0.18); grid-template-columns: repeat(5, 1fr);
+  }
+  .bnav-btn { background: transparent; border: none; color: #B9D2EE; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; font-weight: 700; cursor: pointer; }
+  .bnav-btn .bnav-ico { font-size: 17px; line-height: 1; }
+  .bnav-btn.active { color: #FFFFFF; background: rgba(255,255,255,0.12); border-top: 3px solid #34D399; }
+
+  @media (max-width: 1180px) {
+    .register-grid { grid-template-columns: 1fr; }
+    .kpi-grid, .summary-strip { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 768px) {
+    .brand-actions .top-nav-btn { display: none; }
+    .bottom-nav { display: grid; }
+    .brand-title { font-size: 13.5px; }
+    .meta-bar { padding: 7px 10px; gap: 7px; justify-content: center; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 8px 10px; }
+    .kpi-hdr { font-size: 9.5px; padding: 4px; }
+    .kpi-val { font-size: 15px; }
+    .kpi-sub { font-size: 9px; }
+    .main-container { padding: 8px 10px 20px; }
+    .mobile-pane-tabs { display: flex; }
+    .entry-form { grid-template-columns: 1fr 1fr; }
+    .entry-form .field-party { grid-column: 1 / -1; }
+    .entry-form .add-btn { grid-column: 1 / -1; height: 38px; }
+    .field-input, .field-select, .date-input, .opening-input { font-size: 16px; }
+    .search-bar-row { grid-template-columns: 1fr; }
+    .summary-strip { grid-template-columns: repeat(2, 1fr); }
+    .pane-hidden-mobile { display: none !important; }
+  }
+
+  @media print {
+    @page { size: A4 landscape; margin: 6mm; }
+    body { background: #FFFFFF !important; padding: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    #splashScreen, #loginGate, #postLoginLoader, .app-footer, .brand-actions, .date-nav-btn, .today-btn, .carry-btn, .mobile-pane-tabs, .entry-form, .bottom-nav, .td-act, .th-act, #toast, .modal-backdrop { display: none !important; }
+    .app-header { position: static; box-shadow: none; }
+    .main-container { padding: 4px 0 0 !important; max-width: 100% !important; }
+    .kpi-grid { grid-template-columns: repeat(6, 1fr) !important; padding: 4px 0 !important; }
+    .register-grid { grid-template-columns: 1fr 1fr !important; gap: 6px !important; }
+    .pane-hidden-mobile { display: block !important; }
+    table.reg-table { font-size: 8.5px !important; }
+    table.reg-table thead th, table.reg-table tbody td { padding: 2px 3px !important; text-align: center !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== FLAGSHIP LUXURY OPENING SPLASH ==================== -->
+<canvas id="luxCanvas"></canvas>
+
+<div id="splashScreen">
+  <div class="lux-aura"></div>
+
+  <div class="lux-center">
+    <div class="lux-crest-stage">
+      <div class="lux-ring-outer"></div>
+      <div class="lux-ring-inner"></div>
+      <div class="lux-shield">
+        <svg class="lux-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="royalGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFF9DC"/>
+              <stop offset="28%" stop-color="#F5C563"/>
+              <stop offset="56%" stop-color="#D49533"/>
+              <stop offset="82%" stop-color="#FFE6A3"/>
+              <stop offset="100%" stop-color="#9A6618"/>
+            </linearGradient>
+            <linearGradient id="goldGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#C8963E"/>
+              <stop offset="50%" stop-color="#FFF4C8"/>
+              <stop offset="100%" stop-color="#C8963E"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Delicate Inner Royal Filigree Circle -->
+          <circle class="lux-flourish-draw" cx="80" cy="80" r="68" fill="none" stroke="url(#royalGold)" stroke-width="1.2" opacity="0.55"/>
+          <circle class="lux-fill-fade" cx="80" cy="80" r="63" fill="none" stroke="url(#royalGold)" stroke-width="0.6" stroke-dasharray="3 4" opacity="0.45"/>
+
+          <!-- Top Royal Crown / Faceted Diamond -->
+          <g class="lux-fill-fade">
+            <polygon points="80,18 87,27 80,36 73,27" fill="url(#royalGold)"/>
+            <circle cx="66" cy="28" r="2.1" fill="#F5C563"/>
+            <circle cx="94" cy="28" r="2.1" fill="#F5C563"/>
+            <path d="M56 34 Q80 26 104 34" fill="none" stroke="url(#goldGlow)" stroke-width="1.2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Designer Interlocking Luxury Serif 'AM' Monogram -->
+          <g class="lux-monogram-pop">
+            <text x="53" y="106" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="68" font-weight="700" font-style="italic" fill="url(#royalGold)" stroke="#FFF6D1" stroke-width="0.6">A</text>
+            <text x="103" y="106" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="66" font-weight="700" font-style="italic" fill="url(#royalGold)" stroke="#FFF6D1" stroke-width="0.6">M</text>
+          </g>
+
+          <!-- Sweeping Calligraphic Gold Ribbon Flourish linking A & M -->
+          <path class="lux-flourish-draw" d="M26 94 C48 80, 74 79, 86 88 C98 96, 118 92, 134 80" fill="none" stroke="url(#goldGlow)" stroke-width="2.1" stroke-linecap="round" opacity="0.92"/>
+          <path class="lux-flourish-draw" d="M40 120 Q80 134 120 120" fill="none" stroke="url(#royalGold)" stroke-width="1.8" stroke-linecap="round"/>
+          <polygon class="lux-fill-fade" points="80,123 84,127 80,131 76,127" fill="#FFF1C1"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="lux-brand-name">ARAVALI MARBLES</div>
+
+    <div class="lux-divider">
+      <div class="lux-line"></div>
+      <div class="lux-diamond"></div>
+      <div class="lux-line"></div>
+    </div>
+
+    <div class="lux-tagline">DAILY CASH &amp; EXPENSE REGISTER</div>
+  </div>
+
+  <div class="lux-bottom">
+    <div class="lux-progress-wrap">
+      <div class="lux-progress-meta">
+        <span id="luxStatusText">INITIALIZING VAULT</span>
+        <span class="lux-pct" id="luxPctText">0%</span>
+      </div>
+      <div class="lux-bar-track">
+        <div class="lux-bar-fill" id="luxBarFill"></div>
+      </div>
+    </div>
+    <div class="lux-credit-pill">DEVELOPMENT BY <span>ROHIT</span></div>
+  </div>
+</div>
+
+<!-- ==================== FRAMELESS OPEN-CANVAS LUXURY LOGIN GATE ==================== -->
+<div id="loginGate">
+  <div></div>
+
+  <form class="login-open-wrap" id="loginCard" onsubmit="handleLogin(event)">
+    <div class="login-crest-wrap">
+      <svg class="login-crest-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="loginGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFF9DC"/>
+            <stop offset="32%" stop-color="#F5C563"/>
+            <stop offset="65%" stop-color="#D49533"/>
+            <stop offset="100%" stop-color="#FFE6A3"/>
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r="68" fill="none" stroke="url(#loginGold)" stroke-width="1.4" opacity="0.55"/>
+        <circle cx="80" cy="80" r="63" fill="none" stroke="url(#loginGold)" stroke-width="0.6" stroke-dasharray="3 4" opacity="0.4"/>
+        <text x="53" y="100" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="70" font-weight="700" font-style="italic" fill="url(#loginGold)" stroke="#FFF6D1" stroke-width="0.6">A</text>
+        <text x="104" y="100" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', 'Times New Roman', serif" font-size="68" font-weight="700" font-style="italic" fill="url(#loginGold)" stroke="#FFF6D1" stroke-width="0.6">M</text>
+        <path d="M26 88 C48 74, 74 73, 86 82 C98 90, 118 86, 134 74" fill="none" stroke="#FFF1C1" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+        <path d="M42 116 Q80 129 118 116" fill="none" stroke="url(#loginGold)" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="login-title">ARAVALI MARBLES</div>
+    <div class="login-divider"><span></span><i></i><span></span></div>
+    <div class="login-sub">DAILY CASH &amp; EXPENSE REGISTER</div>
+
+    <div class="login-field">
+      <label>User ID</label>
+      <div class="login-input-wrap">
+        <svg class="login-ico" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <input type="text" id="loginUserId" class="login-input" placeholder="ENTER USER ID" autocomplete="off" required />
+      </div>
+    </div>
+
+    <div class="login-field">
+      <label>Password</label>
+      <div class="login-input-wrap">
+        <svg class="login-ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <input type="password" id="loginPassword" class="login-input" placeholder="ENTER PASSWORD" autocomplete="off" required />
+        <button type="button" class="eye-btn" onclick="toggleLoginPass()" aria-label="Show Password">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <button type="submit" class="login-btn">LOGIN</button>
+    <div class="login-err" id="loginError"></div>
+  </form>
+
+  <div class="login-footer-info">
+    <div class="login-dev-line">DEVELOPMENT BY <span>ROHIT</span></div>
+    <div class="login-contact-line">
+      <span>📧 <a href="mailto:rohitpglpk@gmail.com">rohitpglpk@gmail.com</a></span>
+      <span>📞 <a href="tel:7250334202">7250334202</a></span>
+    </div>
+    <div class="login-copy-line">© 2026 ARAWALI MARBLES. All Rights Reserved.</div>
+  </div>
+</div>
+
+<!-- ==================== 5-SECOND POST-LOGIN LOADER ==================== -->
+<div id="postLoginLoader">
+  <div class="pl-ring-wrap">
+    <div class="pl-ring-outer"></div>
+    <div class="pl-ring-inner"></div>
+    <div class="pl-sec-num" id="plCountdown">5s</div>
+  </div>
+  <div class="pl-welcome" id="plWelcomeText">WELCOME</div>
+  <div class="pl-status" id="plStatusText">VERIFYING CREDENTIALS...</div>
+  <div class="pl-bar-wrap">
+    <div class="pl-bar-fill" id="plBarFill"></div>
+  </div>
+</div>
+
+<!-- ==================== PROTECTED APP SHELL ==================== -->
+<div id="appShell">
+<header class="app-header">
+  <div class="brand-banner">
+    <div class="brand-left">
+      <div class="brand-badge">AM</div>
+      <div class="brand-title">ARAVALI MARBLES — DAILY CASH &amp; EXPENSE REGISTER</div>
+    </div>
+    <div class="brand-actions">
+      <span class="sync-pill syncing" id="syncBadge" title="Firebase Cloud Sync Status">🟡 Syncing...</span>
+      <span class="admin-pill" id="adminBadge">🔓 Admin</span>
+      <button class="top-nav-btn active" data-view="cashbook" onclick="switchView('cashbook')">📒 Cashbook</button>
+      <button class="top-nav-btn" data-view="search" onclick="switchView('search')">🔍 Search</button>
+      <button class="top-nav-btn" data-view="history" onclick="switchView('history')">📅 All Dates</button>
+      <button class="top-nav-btn" data-view="export" onclick="switchView('export')">📤 Excel / PDF</button>
+      <button class="top-nav-btn" data-view="settings" onclick="switchView('settings')">⚙️ Settings</button>
+      <button class="logout-top-btn" onclick="logoutApp()" title="Logout">🚪 Logout</button>
+    </div>
+  </div>
+
+  <div class="meta-bar">
+    <div class="meta-group">
+      <span class="meta-label">Date:</span>
+      <button class="date-nav-btn" onclick="shiftDate(-1)">◀</button>
+      <input type="date" id="activeDate" class="date-input" onchange="loadDate(this.value)" />
+      <button class="date-nav-btn" onclick="shiftDate(1)">▶</button>
+      <button class="today-btn" onclick="goToday()">Today</button>
+    </div>
+    <div class="meta-group">
+      <span class="meta-label">Opening Cash (₹):</span>
+      <input type="number" id="openingCashInput" class="opening-input" value="0" placeholder="0" onchange="saveOpeningCash()" />
+      <button class="carry-btn" onclick="carryForwardOpening()">↙ Prev Closing</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card kpi-cash">
+      <div class="kpi-hdr">CASH RECEIVED</div>
+      <div class="kpi-body"><div class="kpi-val" id="kpiCashRec">₹0</div><div class="kpi-sub" id="kpiCashRecCnt">0 entries</div></div>
+    </div>
+    <div class="kpi-card kpi-paytm">
+      <div class="kpi-hdr">PAYTM RECEIVED</div>
+      <div class="kpi-body"><div class="kpi-val" id="kpiPaytmRec">₹0</div><div class="kpi-sub" id="kpiPaytmRecCnt">0 entries</div></div>
+    </div>
+    <div class="kpi-card kpi-totrec">
+      <div class="kpi-hdr">TOTAL RECEIPT</div>
+      <div class="kpi-body"><div class="kpi-val" id="kpiTotalRec">₹0</div><div class="kpi-sub" id="kpiTotalRecCnt">0 entries</div></div>
+    </div>
+    <div class="kpi-card kpi-exp">
+      <div class="kpi-hdr">TOTAL EXPENSE</div>
+      <div class="kpi-body"><div class="kpi-val" id="kpiTotalExp">₹0</div><div class="kpi-sub" id="kpiTotalExpCnt">0 entries</div></div>
+    </div>
+    <div class="kpi-card kpi-netcash" id="cardNetCash">
+      <div class="kpi-hdr">NET CASH IN HAND</div>
+      <div class="kpi-body"><div class="kpi-val" id="kpiNetCash">₹0</div></div>
+    </div>
+    <div class="kpi-card kpi-overall" id="cardOverall">
+      <div class="kpi-hdr">CASH + PAYTM</div>
+      <div class="kpi-body"><div class="kpi-val" id="kpiOverallNet">₹0</div></div>
+    </div>
+  </div>
+</header>
+
+<main class="main-container">
+
+  <!-- ==================== VIEW 1: DAILY CASHBOOK ==================== -->
+  <section id="view-cashbook" class="view-section active">
+    <div class="mobile-pane-tabs">
+      <button class="pane-tab-btn active-rec" id="tabRecBtn" onclick="setMobilePane('rec')">🟢 Receipts (Jama)</button>
+      <button class="pane-tab-btn" id="tabExpBtn" onclick="setMobilePane('exp')">🔴 Expenses (Kharch)</button>
+      <button class="pane-tab-btn" id="tabBothBtn" onclick="setMobilePane('both')">📊 Both</button>
+    </div>
+
+    <div class="register-grid">
+      <div class="panel-card" id="receiptsPanel">
+        <div class="panel-hdr rec-hdr">
+          <span>RECEIPTS / INCOME (JAMA)</span>
+          <span class="panel-count-pill" id="recHeaderPill">0 | ₹0</span>
+        </div>
+
+        <form class="entry-form rec-form" onsubmit="addEntry(event, 'receipt')">
+          <div class="field-wrap">
+            <label>Amount (₹)</label>
+            <input type="number" step="any" min="0" id="recAmt" class="field-input" placeholder="0" required />
+          </div>
+          <div class="field-wrap">
+            <label>Mode</label>
+            <select id="recMode" class="field-select">
+              <option value="Cash">Cash</option>
+              <option value="Paytm">Paytm</option>
+            </select>
+          </div>
+          <div class="field-wrap field-party">
+            <label><span>Party Name</span><span class="autofill-tag" id="recAutoTag">✓ Auto</span></label>
+            <input type="text" id="recParty" class="field-input" placeholder="Party Name" autocomplete="off" required oninput="onNameInput('rec')" />
+            <div class="suggest-box" id="recNameSuggest"></div>
+          </div>
+          <div class="field-wrap">
+            <label>Mobile No</label>
+            <input type="tel" id="recMob" class="field-input" placeholder="Mobile No" maxlength="15" autocomplete="off" oninput="onMobileInput('rec')" />
+            <div class="suggest-box" id="recMobSuggest"></div>
+          </div>
+          <button type="submit" class="add-btn rec-btn">+ Add</button>
+        </form>
+
+        <div class="table-wrap">
+          <table class="reg-table rec-table">
+            <thead>
+              <tr>
+                <th style="width:42px;">S.NO</th>
+                <th>AMOUNT (₹)</th>
+                <th>MODE</th>
+                <th>PARTY NAME</th>
+                <th>MOBILE NO</th>
+                <th class="th-act admin-col" style="display:none;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="receiptsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel-card" id="expensesPanel">
+        <div class="panel-hdr exp-hdr">
+          <span>EXPENSES (KHARCH)</span>
+          <span class="panel-count-pill" id="expHeaderPill">0 | ₹0</span>
+        </div>
+
+        <form class="entry-form exp-form" onsubmit="addEntry(event, 'expense')">
+          <div class="field-wrap">
+            <label>Amount (₹)</label>
+            <input type="number" step="any" min="0" id="expAmt" class="field-input" placeholder="0" required />
+          </div>
+          <div class="field-wrap">
+            <label>Mode</label>
+            <select id="expMode" class="field-select">
+              <option value="Cash">Cash</option>
+              <option value="Paytm">Paytm</option>
+            </select>
+          </div>
+          <div class="field-wrap field-party">
+            <label><span>Expense / Remark</span><span class="autofill-tag" id="expAutoTag">✓ Auto</span></label>
+            <input type="text" id="expParty" class="field-input" placeholder="Expense / Remark" autocomplete="off" required oninput="onNameInput('exp')" />
+            <div class="suggest-box" id="expNameSuggest"></div>
+          </div>
+          <div class="field-wrap">
+            <label>Mobile No</label>
+            <input type="tel" id="expMob" class="field-input" placeholder="Mobile No" maxlength="15" autocomplete="off" oninput="onMobileInput('exp')" />
+            <div class="suggest-box" id="expMobSuggest"></div>
+          </div>
+          <button type="submit" class="add-btn exp-btn">+ Add</button>
+        </form>
+
+        <div class="table-wrap">
+          <table class="reg-table exp-table">
+            <thead>
+              <tr>
+                <th style="width:42px;">S.NO</th>
+                <th>AMOUNT (₹)</th>
+                <th>MODE</th>
+                <th>EXPENSE / REMARK</th>
+                <th>MOBILE NO</th>
+                <th class="th-act admin-col" style="display:none;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: GLOBAL SEARCH ==================== -->
+  <section id="view-search" class="view-section">
+    <div class="section-box">
+      <div class="section-box-hdr">
+        <span>🔍 GLOBAL SEARCH</span>
+        <div class="hdr-btn-group">
+          <select id="searchPdfOrient" class="orient-select">
+            <option value="portrait">A4 Portrait</option>
+            <option value="landscape">A4 Landscape</option>
+          </select>
+          <button class="btn-green" style="padding:5px 11px;font-size:12px;" onclick="exportSearchExcel()">📊 Excel</button>
+          <button class="btn-red" style="padding:5px 11px;font-size:12px;" onclick="exportSearchPDF()">📄 PDF</button>
+        </div>
+      </div>
+      <div class="section-box-body">
+        <div class="search-bar-row">
+          <input type="text" id="globalSearchInput" class="field-input" placeholder="Party Name / Mobile No / Remark / Amount" oninput="runGlobalSearch()" />
+          <select id="searchTypeFilter" class="field-select" onchange="runGlobalSearch()">
+            <option value="all">All Types</option>
+            <option value="receipt">Receipts</option>
+            <option value="expense">Expenses</option>
+          </select>
+          <select id="searchModeFilter" class="field-select" onchange="runGlobalSearch()">
+            <option value="all">All Modes</option>
+            <option value="Cash">Cash</option>
+            <option value="Paytm">Paytm</option>
+          </select>
+          <button class="btn-outline" onclick="clearSearch()">Clear</button>
+        </div>
+
+        <div class="summary-strip">
+          <div class="mini-stat" style="background:var(--card-bg);">
+            <div class="ms-lbl">Matches</div>
+            <div class="ms-val" id="srchCount" style="color:var(--navy-dark);">0</div>
+          </div>
+          <div class="mini-stat" style="background:var(--income-light);">
+            <div class="ms-lbl">Cash Rec</div>
+            <div class="ms-val" id="srchCashSum" style="color:var(--income-hdr);">₹0</div>
+          </div>
+          <div class="mini-stat" style="background:var(--blue-bg);">
+            <div class="ms-lbl">Paytm Rec</div>
+            <div class="ms-val" id="srchPaytmSum" style="color:var(--blue-hdr);">₹0</div>
+          </div>
+          <div class="mini-stat" style="background:var(--card-bg);">
+            <div class="ms-lbl">Total Rec</div>
+            <div class="ms-val" id="srchRecSum" style="color:var(--navy-dark);">₹0</div>
+          </div>
+          <div class="mini-stat" style="background:var(--exp-light);">
+            <div class="ms-lbl">Total Exp</div>
+            <div class="ms-val" id="srchExpSum" style="color:var(--exp-hdr);">₹0</div>
+          </div>
+          <div class="mini-stat" style="background:var(--gold-bg);">
+            <div class="ms-lbl">Net Balance</div>
+            <div class="ms-val" id="srchNetSum" style="color:var(--gold-tx);">₹0</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="reg-table rec-table">
+            <thead>
+              <tr>
+                <th>S.NO</th>
+                <th>DATE</th>
+                <th>TYPE</th>
+                <th>AMOUNT (₹)</th>
+                <th>MODE</th>
+                <th>PARTY / REMARK</th>
+                <th>MOBILE NO</th>
+                <th>OPEN</th>
+              </tr>
+            </thead>
+            <tbody id="searchTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: SAVED DATES HISTORY ==================== -->
+  <section id="view-history" class="view-section">
+    <div class="section-box">
+      <div class="section-box-hdr">
+        <span>📅 SAVED DATES HISTORY</span>
+        <div class="hdr-btn-group">
+          <select id="historyPdfOrient" class="orient-select">
+            <option value="portrait">A4 Portrait</option>
+            <option value="landscape">A4 Landscape</option>
+          </select>
+          <button class="btn-green" style="padding:5px 12px;font-size:12px;" onclick="exportHistorySummaryExcel()">📊 Summary Excel</button>
+          <button class="btn-red" style="padding:5px 12px;font-size:12px;" onclick="exportHistorySummaryPDF()">📄 Summary PDF</button>
+        </div>
+      </div>
+      <div class="section-box-body">
+        <div class="table-wrap">
+          <table class="reg-table rec-table">
+            <thead>
+              <tr>
+                <th>DATE</th>
+                <th>OPENING</th>
+                <th>CASH REC</th>
+                <th>PAYTM REC</th>
+                <th>TOTAL EXP</th>
+                <th>NET CASH</th>
+                <th>ENTRIES</th>
+                <th>ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody id="historyTbody"></tbody>
+            <tfoot id="historyTfoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 4: EXCEL & PDF EXPORT ==================== -->
+  <section id="view-export" class="view-section">
+    <div class="section-box">
+      <div class="section-box-hdr">
+        <span>📤 EXCEL &amp; PDF EXPORT</span>
+      </div>
+      <div class="section-box-body">
+        <div class="export-grid">
+          <div class="export-card">
+            <h3>SINGLE DATE CASHBOOK</h3>
+            <div class="field-wrap">
+              <label>Date</label>
+              <input type="date" id="exportSingleDate" class="field-input" />
+            </div>
+            <div class="field-wrap">
+              <label>PDF Page</label>
+              <select id="singlePdfOrient" class="orient-select-light">
+                <option value="landscape">A4 Landscape</option>
+                <option value="portrait">A4 Portrait</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-green" style="flex:1;" onclick="exportColoredExcel(document.getElementById('exportSingleDate').value)">📊 Excel (.xlsx)</button>
+              <button class="btn-red" style="flex:1;" onclick="exportColoredPDF(document.getElementById('exportSingleDate').value, document.getElementById('singlePdfOrient').value)">📄 PDF (A4)</button>
+            </div>
+            <button class="btn-outline" onclick="printDateView(document.getElementById('exportSingleDate').value)">🖨️ Print</button>
+          </div>
+
+          <div class="export-card">
+            <h3>DATE RANGE REPORT</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field-wrap"><label>From Date</label><input type="date" id="exportFromDate" class="field-input" /></div>
+              <div class="field-wrap"><label>To Date</label><input type="date" id="exportToDate" class="field-input" /></div>
+            </div>
+            <div class="field-wrap">
+              <label>PDF Page</label>
+              <select id="rangePdfOrient" class="orient-select-light">
+                <option value="portrait">A4 Portrait</option>
+                <option value="landscape">A4 Landscape</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-blue" style="flex:1;" onclick="exportRangeExcel()">📊 Range Excel</button>
+              <button class="btn-primary" style="flex:1;" onclick="exportRangePDF()">📄 Range PDF</button>
+            </div>
+          </div>
+
+          <div class="export-card">
+            <h3>DAILY SUMMARY (ALL DATES)</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="field-wrap"><label>From Date</label><input type="date" id="summaryFromDate" class="field-input" /></div>
+              <div class="field-wrap"><label>To Date</label><input type="date" id="summaryToDate" class="field-input" /></div>
+            </div>
+            <div class="field-wrap">
+              <label>PDF Page</label>
+              <select id="summaryPdfOrient" class="orient-select-light">
+                <option value="portrait">A4 Portrait</option>
+                <option value="landscape">A4 Landscape</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-green" style="flex:1;" onclick="exportHistorySummaryExcel(true)">📊 Summary Excel</button>
+              <button class="btn-red" style="flex:1;" onclick="exportHistorySummaryPDF(true, document.getElementById('summaryPdfOrient').value)">📄 Summary PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 5: SETTINGS (PIN: 6299) ==================== -->
+  <section id="view-settings" class="view-section">
+    <div id="settingsLocked" class="pin-lock-box">
+      <div style="font-size:32px;margin-bottom:6px;">🔐</div>
+      <h2 style="font-size:16px;color:var(--navy-dark);">ADMIN PIN</h2>
+      <div class="pin-dots">
+        <span class="pin-dot" id="pd0"></span><span class="pin-dot" id="pd1"></span>
+        <span class="pin-dot" id="pd2"></span><span class="pin-dot" id="pd3"></span>
+      </div>
+      <input type="password" inputmode="numeric" maxlength="4" id="pinTextInput" class="field-input" style="letter-spacing:8px;font-size:18px;" placeholder="••••" oninput="onPinText(this.value)" />
+      <div class="pin-keypad">
+        <button class="pin-key" onclick="pinPress('1')">1</button><button class="pin-key" onclick="pinPress('2')">2</button><button class="pin-key" onclick="pinPress('3')">3</button>
+        <button class="pin-key" onclick="pinPress('4')">4</button><button class="pin-key" onclick="pinPress('5')">5</button><button class="pin-key" onclick="pinPress('6')">6</button>
+        <button class="pin-key" onclick="pinPress('7')">7</button><button class="pin-key" onclick="pinPress('8')">8</button><button class="pin-key" onclick="pinPress('9')">9</button>
+        <button class="pin-key" style="color:var(--exp-hdr);" onclick="pinClear()">C</button><button class="pin-key" onclick="pinPress('0')">0</button><button class="pin-key" onclick="pinBack()">⌫</button>
+      </div>
+      <div id="pinError" style="color:var(--exp-hdr);font-size:12px;font-weight:700;margin-top:10px;min-height:16px;"></div>
+    </div>
+
+    <div id="settingsUnlocked" style="display:none;">
+      <div class="section-box">
+        <div class="section-box-hdr">
+          <span>⚙️ ADMIN SETTINGS</span>
+          <div class="hdr-btn-group">
+            <button class="btn-blue" style="padding:5px 12px;font-size:12px;" onclick="logoutApp()">🚪 Logout</button>
+            <button class="btn-red" style="padding:5px 12px;font-size:12px;" onclick="lockSettings()">🔒 Lock</button>
+          </div>
+        </div>
+        <div class="section-box-body">
+          <div class="settings-grid">
+            <div class="export-card">
+              <h3>✏️ EDIT / DELETE MODE</h3>
+              <label style="display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:13px;cursor:pointer;padding:6px 0;">
+                <input type="checkbox" id="toggleAdminActions" onchange="toggleAdminEditMode(this.checked)" style="width:18px;height:18px;" />
+                Show Edit / Delete on Cashbook
+              </label>
+            </div>
+            <div class="export-card">
+              <h3>💾 BACKUP &amp; RESTORE</h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn-green" style="flex:1;" onclick="downloadBackup()">⬇️ Backup</button>
+                <button class="btn-primary" style="flex:1;" onclick="forceCloudSync()">☁️ Sync Now</button>
+                <label class="btn-blue" style="flex:1;cursor:pointer;">⬆️ Restore<input type="file" accept=".json" style="display:none;" onchange="restoreBackup(event)" /></label>
+              </div>
+            </div>
+            <div class="export-card">
+              <h3>🔐 LOGIN ID &amp; PASSWORD</h3>
+              <div class="field-wrap">
+                <label>User ID</label>
+                <input type="text" id="credNewUser" class="field-input" placeholder="USER ID" autocomplete="off" />
+              </div>
+              <div class="field-wrap">
+                <label>Password</label>
+                <input type="text" id="credNewPass" class="field-input" placeholder="PASSWORD" autocomplete="off" />
+              </div>
+              <button class="btn-primary" onclick="saveLoginCredentials()">💾 Save Login</button>
+            </div>
+            <div class="export-card" style="background:var(--exp-light);border-color:#F5C2C2;">
+              <h3 style="color:var(--exp-hdr);">🗑️ DELETE / RESET</h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn-red" style="flex:1;" onclick="deleteCurrentDateData()">Delete Active Date</button>
+                <button class="btn-outline" style="border-color:var(--exp-hdr);color:var(--exp-hdr);" onclick="resetEntireDB()">Reset All</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-box-hdr">
+          <span>🛠️ ENTRY MANAGER</span>
+          <input type="date" id="adminManageDate" class="date-input" onchange="renderAdminEntryList()" />
+        </div>
+        <div class="section-box-body">
+          <div class="table-wrap">
+            <table class="reg-table rec-table">
+              <thead><tr><th>TYPE</th><th>AMOUNT (₹)</th><th>MODE</th><th>PARTY / REMARK</th><th>MOBILE NO</th><th>ACTION</th></tr></thead>
+              <tbody id="adminManageTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-box-hdr">
+          <span>📱 SAVED PARTY DIRECTORY</span>
+          <span id="partyDirCount" style="font-size:12px;color:#A7F3D0;">0 Contacts</span>
+        </div>
+        <div class="section-box-body">
+          <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:center;">
+            <input type="tel" id="newDirMob" class="field-input" style="max-width:170px;" placeholder="Mobile No" />
+            <input type="text" id="newDirName" class="field-input" style="flex:1;min-width:180px;" placeholder="Party Name" />
+            <button class="btn-green" onclick="addPartyManual()">+ Save</button>
+          </div>
+          <div class="table-wrap" style="max-height:260px;overflow-y:auto;">
+            <table class="reg-table rec-table">
+              <thead><tr><th>MOBILE NO</th><th>PARTY NAME</th><th>DELETE</th></tr></thead>
+              <tbody id="partyDirTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="app-footer">
+  <div>© 2026 <strong>ARAWALI MARBLES</strong> — Development BY <strong>ROHIT</strong></div>
+  <div>Contact: <a href="mailto:rohitpglpk@gmail.com">rohitpglpk@gmail.com</a> &nbsp;|&nbsp; <a href="tel:7250334202">7250334202</a></div>
+</footer>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <span id="editModalTitle">Edit Entry</span>
+      <button style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;" onclick="closeEditModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editDateKey" /><input type="hidden" id="editType" /><input type="hidden" id="editId" />
+      <div class="field-wrap"><label>Amount (₹)</label><input type="number" step="any" id="editAmt" class="field-input" /></div>
+      <div class="field-wrap"><label>Mode</label><select id="editMode" class="field-select"><option value="Cash">Cash</option><option value="Paytm">Paytm</option></select></div>
+      <div class="field-wrap"><label>Party Name / Remark</label><input type="text" id="editParty" class="field-input" /></div>
+      <div class="field-wrap"><label>Mobile No</label><input type="tel" id="editMob" class="field-input" /></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" onclick="closeEditModal()">Cancel</button>
+      <button class="btn-green" onclick="saveEditedEntry()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== DOUBLE ENTRY ALERT MODAL (YES / NO) ==================== -->
+<div class="modal-backdrop" id="dupModal">
+  <div class="modal-card">
+    <div class="modal-hdr" style="background:var(--exp-hdr);">
+      <span>⚠️ Double Entry Alert</span>
+      <button type="button" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;" onclick="resolveDupModal(false)">✕</button>
+    </div>
+    <div class="modal-body" id="dupModalMsg"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-red" style="flex:1;" onclick="resolveDupModal(false)">No (Cancel)</button>
+      <button type="button" class="btn-green" style="flex:1;" onclick="resolveDupModal(true)">Yes (Save)</button>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button class="bnav-btn active" data-view="cashbook" onclick="switchView('cashbook')"><span class="bnav-ico">📒</span><span>Cashbook</span></button>
+  <button class="bnav-btn" data-view="search" onclick="switchView('search')"><span class="bnav-ico">🔍</span><span>Search</span></button>
+  <button class="bnav-btn" data-view="history" onclick="switchView('history')"><span class="bnav-ico">📅</span><span>Dates</span></button>
+  <button class="bnav-btn" data-view="export" onclick="switchView('export')"><span class="bnav-ico">📤</span><span>Export</span></button>
+  <button class="bnav-btn" data-view="settings" onclick="switchView('settings')"><span class="bnav-ico">⚙️</span><span>Settings</span></button>
+</nav>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+const ADMIN_PIN = "6299";
+const DEFAULT_LOGIN_USER = "ROHIT";
+const DEFAULT_LOGIN_PASS = "76448";
+const MASTER_OWNER_USER = "OWNER";
+const MASTER_OWNER_PASS = "6299@ROHIT";
+const DB_NAME = "ArawaliCashbookFinalDB";
+const DB_VERSION = 1;
+const LS_FALLBACK_KEY = "arawali_cashbook_final_v1";
+const FIREBASE_DB_URL = "https://arawali-cashbook-default-rtdb.asia-southeast1.firebasedatabase.app/";
+const LS_PENDING_KEY = "arawali_cashbook_pending_sync_v2";
+let fbDb = null;
+let fbConnected = false;
+let fbInitialSyncDone = false;
+let fbListenersAttached = false;
+let fbSdkLoading = false;
+let isFlushingSync = false;
+
+let idb = null, useIDB = true;
+let state = {
+  activeDate: "",
+  days: {},
+  parties: {},
+  auth: { userId: DEFAULT_LOGIN_USER, password: DEFAULT_LOGIN_PASS },
+  loggedIn: false,
+  adminUnlocked: false,
+  showAdminCols: false,
+  mobilePane: "rec"
+};
+
+function fmtINR(num) { const n = Number(num)||0; return (n<0?"-":"") + "₹" + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
+function fmtRs(num) { const n = Number(num)||0; return (n<0?"-":"") + "Rs. " + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
+function fmtDateDisplay(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}-${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m,10)-1]}-${y}`;
+}
+function getTodayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function cleanMobile(s) { return String(s || "").replace(/\D/g, ""); }
+function normalizeMode(m) { return m === "Cash" ? "Cash" : "Paytm"; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function escHTML(s) { return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+function showToast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(window._toastTimer); window._toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+function hideSplash() { document.getElementById("splashScreen").classList.add("hide"); }
+
+/* ==================== INDEXEDDB ==================== */
+function openDB() {
+  return new Promise((resolve) => {
+    if (!window.indexedDB) { useIDB = false; return resolve(null); }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains("days")) db.createObjectStore("days", { keyPath: "date" });
+      if (!db.objectStoreNames.contains("parties")) db.createObjectStore("parties", { keyPath: "mobile" });
+      if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
+    };
+    req.onsuccess = (e) => { idb = e.target.result; useIDB = true; resolve(idb); };
+    req.onerror = () => { useIDB = false; resolve(null); };
+  });
+}
+function idbGetAll(store) {
+  return new Promise((resolve) => {
+    if (!idb) return resolve([]);
+    const req = idb.transaction(store, "readonly").objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result || []); req.onerror = () => resolve([]);
+  });
+}
+function idbPut(store, obj) {
+  return new Promise((resolve) => {
+    if (!idb) return resolve();
+    const tx = idb.transaction(store, "readwrite"); tx.objectStore(store).put(obj);
+    tx.oncomplete = tx.onerror = () => resolve();
+  });
+}
+function idbDelete(store, key) {
+  return new Promise((resolve) => {
+    if (!idb) return resolve();
+    const tx = idb.transaction(store, "readwrite"); tx.objectStore(store).delete(key);
+    tx.oncomplete = tx.onerror = () => resolve();
+  });
+}
+function idbClear(store) {
+  return new Promise((resolve) => {
+    if (!idb) return resolve();
+    const tx = idb.transaction(store, "readwrite"); tx.objectStore(store).clear();
+    tx.oncomplete = tx.onerror = () => resolve();
+  });
+}
+function mirrorToLocalStorage() { try { localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify({ days: state.days, parties: state.parties, auth: state.auth })); } catch (e) {} }
+function setSyncStatus(mode, text) {
+  const el = document.getElementById("syncBadge");
+  if (!el) return;
+  el.className = "sync-pill " + mode;
+  el.textContent = text;
+}
+
+function getPendingSync() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_PENDING_KEY));
+    if (raw && typeof raw === "object") {
+      return {
+        dirtyDays: raw.dirtyDays || {},
+        deletedDays: raw.deletedDays || {},
+        dirtyParties: raw.dirtyParties || {},
+        deletedParties: raw.deletedParties || {},
+        dirtyAuth: !!raw.dirtyAuth,
+        fullPush: !!raw.fullPush,
+        fullReset: !!raw.fullReset
+      };
+    }
+  } catch (e) {}
+  return { dirtyDays: {}, deletedDays: {}, dirtyParties: {}, deletedParties: {}, dirtyAuth: false, fullPush: false, fullReset: false };
+}
+
+function savePendingSync(p) {
+  try { localStorage.setItem(LS_PENDING_KEY, JSON.stringify(p)); } catch (e) {}
+}
+
+function hasPendingSync(p = getPendingSync()) {
+  return p.fullPush || p.fullReset || p.dirtyAuth ||
+    Object.keys(p.dirtyDays).length > 0 || Object.keys(p.deletedDays).length > 0 ||
+    Object.keys(p.dirtyParties).length > 0 || Object.keys(p.deletedParties).length > 0;
+}
+
+function updateSyncBadgeNow() {
+  const pending = hasPendingSync();
+  if (!navigator.onLine) {
+    setSyncStatus("offline", pending ? "🔴 Offline (Pending)" : "🔴 Offline");
+  } else if (isFlushingSync) {
+    setSyncStatus("syncing", "🟡 Auto-Syncing...");
+  } else if (fbConnected) {
+    setSyncStatus("live", pending ? "🟡 Syncing..." : "🟢 Auto-Sync Live");
+  } else {
+    setSyncStatus("syncing", pending ? "🟡 Waiting Net..." : "🟡 Connecting...");
+  }
+}
+
+function loadScriptAsync(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = false;
+    s.onload = () => resolve(true);
+    s.onerror = () => reject(new Error("Script load failed: " + src));
+    document.head.appendChild(s);
+  });
+}
+
+async function ensureFirebaseLoadedAndInit() {
+  if (!navigator.onLine) {
+    updateSyncBadgeNow();
+    return;
+  }
+  if (typeof firebase === "undefined") {
+    if (fbSdkLoading) return;
+    fbSdkLoading = true;
+    setSyncStatus("syncing", "🟡 Connecting...");
+    try {
+      await loadScriptAsync("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+      await loadScriptAsync("https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js");
+    } catch (e) {
+      fbSdkLoading = false;
+      updateSyncBadgeNow();
+      return;
+    }
+    fbSdkLoading = false;
+  }
+  if (!fbListenersAttached) {
+    initFirebaseLiveSync();
+  } else if (fbConnected && hasPendingSync()) {
+    flushPendingSync(true);
+  }
+}
+
+function normalizeFirebaseArray(val) {
+  if (!val) return [];
+  const arr = Array.isArray(val) ? val : Object.values(val);
+  return arr.filter(Boolean).map(x => ({
+    id: x.id || uid(),
+    amount: Number(x.amount) || 0,
+    mode: normalizeMode(x.mode),
+    party: String(x.party || ""),
+    mobile: String(x.mobile || "")
+  }));
+}
+
+function refreshActiveViewsAfterSync() {
+  renderCashbook();
+  const activeSec = document.querySelector(".view-section.active");
+  if (!activeSec) return;
+  if (activeSec.id === "view-search") runGlobalSearch();
+  if (activeSec.id === "view-history") renderHistory();
+  if (activeSec.id === "view-settings" && state.adminUnlocked) {
+    renderAdminEntryList();
+    renderPartyDirectory();
+  }
+}
+
+async function flushPendingSync(showNotify = false) {
+  if (!fbDb || !fbConnected || !navigator.onLine || isFlushingSync) {
+    updateSyncBadgeNow();
+    return;
+  }
+  const p = getPendingSync();
+  if (!hasPendingSync(p)) {
+    updateSyncBadgeNow();
+    return;
+  }
+
+  isFlushingSync = true;
+  updateSyncBadgeNow();
+
+  try {
+    if (p.fullReset) {
+      await fbDb.ref("days").remove();
+      await fbDb.ref("parties").remove();
+      p.fullReset = false;
+      p.dirtyDays = {};
+      p.deletedDays = {};
+      p.dirtyParties = {};
+      p.deletedParties = {};
+    } else if (p.fullPush) {
+      await fbDb.ref("days").set(Object.keys(state.days).length ? state.days : null);
+      await fbDb.ref("parties").set(Object.keys(state.parties).length ? state.parties : null);
+      p.fullPush = false;
+      p.dirtyDays = {};
+      p.deletedDays = {};
+      p.dirtyParties = {};
+      p.deletedParties = {};
+    } else {
+      for (const dk of Object.keys(p.dirtyDays)) {
+        const dayObj = state.days[dk];
+        if (dayObj) {
+          await fbDb.ref("days/" + dk).set({
+            openingCash: Number(dayObj.openingCash) || 0,
+            receipts: dayObj.receipts || [],
+            expenses: dayObj.expenses || []
+          });
+        }
+        delete p.dirtyDays[dk];
+      }
+      for (const dk of Object.keys(p.deletedDays)) {
+        await fbDb.ref("days/" + dk).remove();
+        delete p.deletedDays[dk];
+      }
+      for (const m of Object.keys(p.dirtyParties)) {
+        if (state.parties[m]) {
+          await fbDb.ref("parties/" + m).set(state.parties[m]);
+        }
+        delete p.dirtyParties[m];
+      }
+      for (const m of Object.keys(p.deletedParties)) {
+        await fbDb.ref("parties/" + m).remove();
+        delete p.deletedParties[m];
+      }
+    }
+
+    if (p.dirtyAuth) {
+      await fbDb.ref("settings/auth").set({ userId: state.auth.userId, password: state.auth.password });
+      p.dirtyAuth = false;
+    }
+
+    savePendingSync(p);
+    isFlushingSync = false;
+    updateSyncBadgeNow();
+    if (showNotify) showToast("Auto-Sync Complete ✓");
+  } catch (e) {
+    savePendingSync(p);
+    isFlushingSync = false;
+    updateSyncBadgeNow();
+  }
+}
+
+function initFirebaseLiveSync() {
+  try {
+    if (typeof firebase === "undefined") {
+      updateSyncBadgeNow();
+      return;
+    }
+    if (!firebase.apps.length) {
+      firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
+    }
+    fbDb = firebase.database();
+    if (fbListenersAttached) return;
+    fbListenersAttached = true;
+
+    // Connection status listener (fires automatically whenever net connects/disconnects)
+    fbDb.ref(".info/connected").on("value", (snap) => {
+      fbConnected = !!snap.val();
+      updateSyncBadgeNow();
+      if (fbConnected && hasPendingSync()) {
+        flushPendingSync(true);
+      }
+    });
+
+    // Live listener for all days (protects unsynced local offline changes)
+    fbDb.ref("days").on("value", async (snap) => {
+      const remoteDays = snap.val();
+      const pending = getPendingSync();
+
+      if (pending.fullPush || pending.fullReset) {
+        if (fbConnected) flushPendingSync(true);
+        return;
+      }
+
+      if (!remoteDays) {
+        if (!fbInitialSyncDone && Object.keys(state.days).length > 0) {
+          fbInitialSyncDone = true;
+          await fbDb.ref("days").set(state.days).catch(() => {});
+          return;
+        }
+        fbInitialSyncDone = true;
+        const keptDays = {};
+        Object.keys(pending.dirtyDays).forEach(dk => {
+          if (state.days[dk]) keptDays[dk] = state.days[dk];
+        });
+        state.days = keptDays;
+        if (useIDB && idb) {
+          await idbClear("days");
+          for (const dk of Object.keys(state.days)) {
+            const dObj = state.days[dk];
+            await idbPut("days", { date: dk, openingCash: dObj.openingCash, receipts: dObj.receipts, expenses: dObj.expenses });
+          }
+        }
+        mirrorToLocalStorage();
+        refreshActiveViewsAfterSync();
+        return;
+      }
+
+      fbInitialSyncDone = true;
+      const nextDays = {};
+      Object.keys(remoteDays).forEach((dk) => {
+        if (pending.deletedDays[dk]) return;
+        const d = remoteDays[dk] || {};
+        nextDays[dk] = {
+          openingCash: Number(d.openingCash) || 0,
+          receipts: normalizeFirebaseArray(d.receipts),
+          expenses: normalizeFirebaseArray(d.expenses)
+        };
+      });
+
+      // Keep local unsynced offline edits safe until flushed
+      Object.keys(pending.dirtyDays).forEach((dk) => {
+        if (state.days[dk]) nextDays[dk] = state.days[dk];
+      });
+
+      state.days = nextDays;
+      if (useIDB && idb) {
+        await idbClear("days");
+        for (const dk of Object.keys(state.days)) {
+          const dayObj = state.days[dk];
+          await idbPut("days", { date: dk, openingCash: dayObj.openingCash, receipts: dayObj.receipts, expenses: dayObj.expenses });
+        }
+      }
+      mirrorToLocalStorage();
+      refreshActiveViewsAfterSync();
+    });
+
+    // Live listener for parties directory
+    fbDb.ref("parties").on("value", async (snap) => {
+      const remoteParties = snap.val();
+      const pending = getPendingSync();
+      if (pending.fullPush || pending.fullReset) return;
+
+      if (!remoteParties) {
+        if (Object.keys(state.parties).length > 0 && !hasPendingSync(pending)) {
+          await fbDb.ref("parties").set(state.parties).catch(() => {});
+        }
+        return;
+      }
+      const nextParties = {};
+      Object.entries(remoteParties).forEach(([m, n]) => {
+        const cm = cleanMobile(m);
+        if (cm && n && !pending.deletedParties[cm]) nextParties[cm] = String(n);
+      });
+      Object.keys(pending.dirtyParties).forEach((m) => {
+        if (state.parties[m]) nextParties[m] = state.parties[m];
+      });
+
+      state.parties = nextParties;
+      if (useIDB && idb) {
+        await idbClear("parties");
+        for (const [m, n] of Object.entries(state.parties)) {
+          await idbPut("parties", { mobile: m, name: n });
+        }
+      }
+      mirrorToLocalStorage();
+      if (state.adminUnlocked) renderPartyDirectory();
+    });
+
+    // Live listener for login credentials
+    fbDb.ref("settings/auth").on("value", async (snap) => {
+      const remoteAuth = snap.val();
+      const pending = getPendingSync();
+      if (pending.dirtyAuth) return;
+
+      if (!remoteAuth || !remoteAuth.userId || !remoteAuth.password) {
+        await fbDb.ref("settings/auth").set({ userId: state.auth.userId, password: state.auth.password }).catch(() => {});
+        return;
+      }
+      state.auth = {
+        userId: String(remoteAuth.userId).trim().toUpperCase(),
+        password: String(remoteAuth.password)
+      };
+      if (useIDB && idb && idb.objectStoreNames.contains("settings")) {
+        await idbPut("settings", { key: "auth", userId: state.auth.userId, password: state.auth.password });
+      }
+      mirrorToLocalStorage();
+    });
+  } catch (err) {
+    updateSyncBadgeNow();
+  }
+}
+
+function setupAutoSyncWatchers() {
+  window.addEventListener("online", () => {
+    setSyncStatus("syncing", "🟡 Net Connected...");
+    ensureFirebaseLoadedAndInit();
+    setTimeout(() => flushPendingSync(true), 800);
+  });
+  window.addEventListener("offline", () => {
+    fbConnected = false;
+    updateSyncBadgeNow();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && navigator.onLine) {
+      ensureFirebaseLoadedAndInit();
+      if (fbConnected && hasPendingSync()) flushPendingSync(false);
+    }
+  });
+  // Silent background auto-retry every 12 seconds if online and anything is pending or disconnected
+  setInterval(() => {
+    if (!navigator.onLine) return;
+    if (!fbListenersAttached) {
+      ensureFirebaseLoadedAndInit();
+    } else if (fbConnected && hasPendingSync()) {
+      flushPendingSync(true);
+    }
+  }, 12000);
+}
+
+async function forceCloudSync() {
+  if (!navigator.onLine) return showToast("Internet Off — Auto-Sync on Reconnect");
+  await ensureFirebaseLoadedAndInit();
+  if (!fbDb) return showToast("Connecting to Cloud...");
+  try {
+    setSyncStatus("syncing", "🟡 Syncing...");
+    const p = getPendingSync();
+    p.fullPush = true;
+    p.dirtyAuth = true;
+    savePendingSync(p);
+    await flushPendingSync(false);
+    showToast("Cloud Sync Complete ✓");
+  } catch (e) {
+    updateSyncBadgeNow();
+    showToast("Sync Failed — Will Auto-Retry");
+  }
+}
+
+async function persistAuth() {
+  if (useIDB && idb && idb.objectStoreNames.contains("settings")) {
+    await idbPut("settings", { key: "auth", userId: state.auth.userId, password: state.auth.password });
+  }
+  mirrorToLocalStorage();
+  const p = getPendingSync();
+  p.dirtyAuth = true;
+  savePendingSync(p);
+  if (fbDb && fbConnected && navigator.onLine) {
+    await flushPendingSync(false);
+  } else {
+    updateSyncBadgeNow();
+  }
+}
+async function persistDay(dateKey) {
+  const dayObj = ensureDay(dateKey);
+  const payload = { date: dateKey, openingCash: Number(dayObj.openingCash) || 0, receipts: dayObj.receipts || [], expenses: dayObj.expenses || [] };
+  if (useIDB && idb) await idbPut("days", payload);
+  mirrorToLocalStorage();
+  const p = getPendingSync();
+  p.dirtyDays[dateKey] = true;
+  delete p.deletedDays[dateKey];
+  savePendingSync(p);
+  if (fbDb && fbConnected && navigator.onLine) {
+    await flushPendingSync(false);
+  } else {
+    updateSyncBadgeNow();
+  }
+}
+async function persistParty(mobile, name) {
+  const m = cleanMobile(mobile), n = String(name || "").trim();
+  if (!m || m.length < 6 || !n) return;
+  state.parties[m] = n;
+  if (useIDB && idb) await idbPut("parties", { mobile: m, name: n });
+  mirrorToLocalStorage();
+  const p = getPendingSync();
+  p.dirtyParties[m] = true;
+  delete p.deletedParties[m];
+  savePendingSync(p);
+  if (fbDb && fbConnected && navigator.onLine) {
+    await flushPendingSync(false);
+  } else {
+    updateSyncBadgeNow();
+  }
+}
+
+async function initDatabase() {
+  await openDB();
+  let loadedDays = [], loadedParties = [];
+  if (useIDB && idb) { loadedDays = await idbGetAll("days"); loadedParties = await idbGetAll("parties"); }
+
+  if (loadedDays.length > 0) {
+    loadedDays.forEach(d => {
+      state.days[d.date] = {
+        openingCash: Number(d.openingCash) || 0,
+        receipts: (d.receipts || []).map(x => ({ ...x, mode: normalizeMode(x.mode) })),
+        expenses: (d.expenses || []).map(x => ({ ...x, mode: normalizeMode(x.mode) }))
+      };
+    });
+    loadedParties.forEach(p => { state.parties[p.mobile] = p.name; });
+  } else {
+    let lsData = null;
+    try { lsData = JSON.parse(localStorage.getItem(LS_FALLBACK_KEY)); } catch(e) {}
+    if (lsData && lsData.days && Object.keys(lsData.days).length > 0) {
+      state.days = lsData.days; state.parties = lsData.parties || {};
+    }
+  }
+
+  const allDates = Object.keys(state.days).sort();
+  state.activeDate = getTodayISO();
+  document.getElementById("activeDate").value = state.activeDate;
+  document.getElementById("exportSingleDate").value = state.activeDate;
+  document.getElementById("exportFromDate").value = allDates[0] || state.activeDate;
+  document.getElementById("exportToDate").value = state.activeDate;
+  document.getElementById("summaryFromDate").value = allDates[0] || state.activeDate;
+  document.getElementById("summaryToDate").value = state.activeDate;
+  document.getElementById("adminManageDate").value = state.activeDate;
+
+  // Load saved login credentials if present
+  let savedAuth = null;
+  if (useIDB && idb && idb.objectStoreNames.contains("settings")) {
+    const allSettings = await idbGetAll("settings");
+    savedAuth = allSettings.find(s => s.key === "auth");
+  }
+  if (!savedAuth) {
+    try {
+      const lsObj = JSON.parse(localStorage.getItem(LS_FALLBACK_KEY));
+      if (lsObj && lsObj.auth && lsObj.auth.userId && lsObj.auth.password) savedAuth = lsObj.auth;
+    } catch (e) {}
+  }
+  if (savedAuth && savedAuth.userId && savedAuth.password) {
+    state.auth = { userId: String(savedAuth.userId).trim().toUpperCase(), password: String(savedAuth.password) };
+  } else {
+    state.auth = { userId: DEFAULT_LOGIN_USER, password: DEFAULT_LOGIN_PASS };
+    await persistAuth();
+  }
+
+  renderCashbook();
+  setupAutoSyncWatchers();
+  ensureFirebaseLoadedAndInit();
+}
+
+function ensureDay(dateKey) { if (!state.days[dateKey]) state.days[dateKey] = { openingCash: 0, receipts: [], expenses: [] }; return state.days[dateKey]; }
+
+function calcDayMetrics(dateKey) {
+  const day = ensureDay(dateKey);
+  let cashRec = 0, cashRecCnt = 0, paytmRec = 0, paytmRecCnt = 0, totalRec = 0;
+  day.receipts.forEach(r => {
+    const a = Number(r.amount) || 0; totalRec += a;
+    if (normalizeMode(r.mode) === "Cash") { cashRec += a; cashRecCnt++; } else { paytmRec += a; paytmRecCnt++; }
+  });
+  let cashExp = 0, paytmExp = 0, totalExp = 0;
+  day.expenses.forEach(e => {
+    const a = Number(e.amount) || 0; totalExp += a;
+    if (normalizeMode(e.mode) === "Cash") cashExp += a; else paytmExp += a;
+  });
+  const opening = Number(day.openingCash) || 0;
+  return {
+    opening, cashRec, cashRecCnt, paytmRec, paytmRecCnt,
+    totalRec, totalRecCnt: day.receipts.length,
+    totalExp, totalExpCnt: day.expenses.length, cashExp, paytmExp,
+    netCash: opening + cashRec - cashExp,
+    overallNet: opening + totalRec - totalExp
+  };
+}
+
+function renderCashbook() {
+  const dateKey = state.activeDate, day = ensureDay(dateKey), m = calcDayMetrics(dateKey);
+  document.getElementById("activeDate").value = dateKey;
+  document.getElementById("openingCashInput").value = day.openingCash || 0;
+
+  document.getElementById("kpiCashRec").textContent = fmtINR(m.cashRec);
+  document.getElementById("kpiCashRecCnt").textContent = `${m.cashRecCnt} entries`;
+  document.getElementById("kpiPaytmRec").textContent = fmtINR(m.paytmRec);
+  document.getElementById("kpiPaytmRecCnt").textContent = `${m.paytmRecCnt} entries`;
+  document.getElementById("kpiTotalRec").textContent = fmtINR(m.totalRec);
+  document.getElementById("kpiTotalRecCnt").textContent = `${m.totalRecCnt} entries`;
+  document.getElementById("kpiTotalExp").textContent = fmtINR(m.totalExp);
+  document.getElementById("kpiTotalExpCnt").textContent = `${m.totalExpCnt} entries`;
+  document.getElementById("kpiNetCash").textContent = fmtINR(m.netCash);
+  document.getElementById("kpiOverallNet").textContent = fmtINR(m.overallNet);
+
+  document.getElementById("cardNetCash").classList.toggle("kpi-negative", m.netCash < 0);
+  document.getElementById("cardOverall").classList.toggle("kpi-negative", m.overallNet < 0);
+  document.getElementById("recHeaderPill").textContent = `${m.totalRecCnt} | ${fmtINR(m.totalRec)}`;
+  document.getElementById("expHeaderPill").textContent = `${m.totalExpCnt} | ${fmtINR(m.totalExp)}`;
+
+  const showAct = state.adminUnlocked && state.showAdminCols;
+  document.querySelectorAll(".admin-col").forEach(el => el.style.display = showAct ? "" : "none");
+
+  const rBody = document.getElementById("receiptsTbody");
+  rBody.innerHTML = day.receipts.length === 0
+    ? `<tr><td colspan="${showAct?6:5}" class="empty-state">No Receipts</td></tr>`
+    : day.receipts.map((r, idx) => {
+        const mode = normalizeMode(r.mode);
+        return `<tr>
+          <td class="td-sno">${idx + 1}</td>
+          <td class="td-amt">${fmtINR(r.amount)}</td>
+          <td class="td-mode"><span class="mode-pill pill-${mode}">${mode}</span></td>
+          <td class="td-party">${escHTML(r.party)}</td>
+          <td class="td-mob">${escHTML(r.mobile || "—")}</td>
+          ${showAct ? `<td class="td-act"><button class="icon-btn edit-b" onclick="openEditModal('${dateKey}','receipt','${r.id}')">✏️</button><button class="icon-btn del-b" onclick="deleteEntry('${dateKey}','receipt','${r.id}')">🗑️</button></td>` : ""}
+        </tr>`;
+      }).join("");
+
+  const eBody = document.getElementById("expensesTbody");
+  eBody.innerHTML = day.expenses.length === 0
+    ? `<tr><td colspan="${showAct?6:5}" class="empty-state">No Expenses</td></tr>`
+    : day.expenses.map((e, idx) => {
+        const mode = normalizeMode(e.mode);
+        return `<tr>
+          <td class="td-sno">${idx + 1}</td>
+          <td class="td-amt">${fmtINR(e.amount)}</td>
+          <td class="td-mode"><span class="mode-pill pill-${mode}">${mode}</span></td>
+          <td class="td-party">${escHTML(e.party)}</td>
+          <td class="td-mob">${escHTML(e.mobile || "—")}</td>
+          ${showAct ? `<td class="td-act"><button class="icon-btn edit-b" onclick="openEditModal('${dateKey}','expense','${e.id}')">✏️</button><button class="icon-btn del-b" onclick="deleteEntry('${dateKey}','expense','${e.id}')">🗑️</button></td>` : ""}
+        </tr>`;
+      }).join("");
+}
+
+function loadDate(dk) { if (!dk) return; state.activeDate = dk; renderCashbook(); }
+function shiftDate(delta) {
+  const d = new Date(state.activeDate + "T00:00:00"); d.setDate(d.getDate() + delta);
+  loadDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`);
+}
+function goToday() { loadDate(getTodayISO()); }
+async function saveOpeningCash() {
+  ensureDay(state.activeDate).openingCash = Number(document.getElementById("openingCashInput").value) || 0;
+  await persistDay(state.activeDate); renderCashbook(); showToast("Opening Cash Saved");
+}
+async function carryForwardOpening() {
+  const dates = Object.keys(state.days).filter(d => d < state.activeDate).sort();
+  if (!dates.length) return showToast("No Previous Date");
+  const prevM = calcDayMetrics(dates[dates.length - 1]);
+  ensureDay(state.activeDate).openingCash = prevM.netCash;
+  await persistDay(state.activeDate); renderCashbook(); showToast(`Opening = ${fmtINR(prevM.netCash)}`);
+}
+
+/* ==================== MOBILE AUTO-FILL ==================== */
+function onMobileInput(prefix) {
+  const mobEl = document.getElementById(prefix + "Mob"), nameEl = document.getElementById(prefix + "Party");
+  const tagEl = document.getElementById(prefix + "AutoTag"), boxEl = document.getElementById(prefix + "MobSuggest");
+  const cleaned = cleanMobile(mobEl.value);
+  tagEl.classList.remove("show");
+  if (!cleaned) { boxEl.classList.remove("open"); return; }
+  if (state.parties[cleaned]) { nameEl.value = state.parties[cleaned]; tagEl.classList.add("show"); boxEl.classList.remove("open"); return; }
+  const matches = Object.entries(state.parties).filter(([m]) => m.includes(cleaned)).slice(0, 6);
+  if (matches.length) {
+    boxEl.innerHTML = matches.map(([m, n]) => `<div class="suggest-item" onmousedown="pickParty('${prefix}','${m}','${escHTML(n).replace(/'/g,"\\'")}')"><span class="suggest-mob">${m}</span><span class="suggest-name">${escHTML(n)}</span></div>`).join("");
+    boxEl.classList.add("open");
+  } else boxEl.classList.remove("open");
+}
+function onNameInput(prefix) {
+  const nameEl = document.getElementById(prefix + "Party"), boxEl = document.getElementById(prefix + "NameSuggest");
+  const q = nameEl.value.trim().toUpperCase();
+  if (q.length < 2) { boxEl.classList.remove("open"); return; }
+  const matches = Object.entries(state.parties).filter(([, n]) => n.toUpperCase().includes(q)).slice(0, 6);
+  if (matches.length) {
+    boxEl.innerHTML = matches.map(([m, n]) => `<div class="suggest-item" onmousedown="pickParty('${prefix}','${m}','${escHTML(n).replace(/'/g,"\\'")}')"><span class="suggest-name">${escHTML(n)}</span><span class="suggest-mob">${m}</span></div>`).join("");
+    boxEl.classList.add("open");
+  } else boxEl.classList.remove("open");
+}
+function pickParty(prefix, mob, name) {
+  document.getElementById(prefix + "Mob").value = mob;
+  document.getElementById(prefix + "Party").value = name;
+  document.getElementById(prefix + "AutoTag").classList.add("show");
+  document.getElementById(prefix + "MobSuggest").classList.remove("open");
+  document.getElementById(prefix + "NameSuggest").classList.remove("open");
+}
+document.addEventListener("click", (e) => { if (!e.target.closest(".field-wrap")) document.querySelectorAll(".suggest-box").forEach(b => b.classList.remove("open")); });
+
+/* ==================== DOUBLE ENTRY CONFIRMATION ==================== */
+let isSavingEntry = false;
+let pendingDupResolve = null;
+
+function askDuplicateConfirm(details) {
+  return new Promise((resolve) => {
+    pendingDupResolve = resolve;
+    document.getElementById("dupModalMsg").innerHTML = `
+      <div style="font-size:13.5px;font-weight:800;color:var(--exp-hdr);">
+        Is date (${fmtDateDisplay(details.date)}) me ye same entry pehle se ${details.count} baar save hai!
+      </div>
+      <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:6px;padding:10px;font-size:13px;line-height:1.6;color:var(--text-dark);">
+        <div><strong>Type:</strong> ${details.type === "receipt" ? "RECEIPT (JAMA)" : "EXPENSE (KHARCH)"}</div>
+        <div><strong>Party / Remark:</strong> ${escHTML(details.party)}</div>
+        <div><strong>Amount:</strong> ${fmtINR(details.amount)} (${escHTML(details.mode)})</div>
+        ${details.mobile ? `<div><strong>Mobile:</strong> ${escHTML(details.mobile)}</div>` : ""}
+      </div>
+      <div style="font-size:13px;font-weight:700;color:var(--navy-dark);">
+        Kya aap isko dubara save karna chahte hain?
+      </div>
+    `;
+    document.getElementById("dupModal").classList.add("open");
+  });
+}
+
+function resolveDupModal(choice) {
+  document.getElementById("dupModal").classList.remove("open");
+  if (pendingDupResolve) {
+    const fn = pendingDupResolve;
+    pendingDupResolve = null;
+    fn(choice);
+  }
+}
+
+async function addEntry(ev, type) {
+  ev.preventDefault();
+  if (isSavingEntry) return;
+  const prefix = type === "receipt" ? "rec" : "exp";
+  const amtEl = document.getElementById(prefix + "Amt"), modeEl = document.getElementById(prefix + "Mode");
+  const partyEl = document.getElementById(prefix + "Party"), mobEl = document.getElementById(prefix + "Mob");
+  const amount = Number(amtEl.value), mode = normalizeMode(modeEl.value);
+  const party = partyEl.value.trim().toUpperCase(), mobile = cleanMobile(mobEl.value);
+  if (!amount || amount <= 0 || !party) return showToast("Enter Amount & Name");
+
+  isSavingEntry = true;
+  try {
+    const day = ensureDay(state.activeDate);
+    const list = type === "receipt" ? day.receipts : day.expenses;
+    const dupMatches = list.filter(x => Number(x.amount) === amount && String(x.party || "").trim().toUpperCase() === party);
+
+    if (dupMatches.length > 0) {
+      const allowSave = await askDuplicateConfirm({
+        date: state.activeDate,
+        type,
+        amount,
+        mode,
+        party,
+        mobile,
+        count: dupMatches.length
+      });
+      if (!allowSave) {
+        showToast("Entry Cancelled");
+        return;
+      }
+    }
+
+    const entry = { id: uid(), amount, mode, party, mobile };
+    if (type === "receipt") day.receipts.push(entry); else day.expenses.push(entry);
+    await persistDay(state.activeDate);
+
+    let savedNew = false;
+    if (mobile.length >= 6 && state.parties[mobile] !== party) { await persistParty(mobile, party); savedNew = true; }
+    amtEl.value = ""; partyEl.value = ""; mobEl.value = "";
+    document.getElementById(prefix + "AutoTag").classList.remove("show");
+    amtEl.focus(); renderCashbook();
+    showToast(savedNew ? "Added & Contact Saved" : "Entry Added");
+  } finally {
+    isSavingEntry = false;
+  }
+}
+
+function switchView(viewName) {
+  document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+  document.getElementById("view-" + viewName).classList.add("active");
+  document.querySelectorAll(".top-nav-btn, .bnav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === viewName));
+  if (viewName === "search") runGlobalSearch();
+  if (viewName === "history") renderHistory();
+  if (viewName === "export") {
+    const allDates = Object.keys(state.days).sort();
+    document.getElementById("exportSingleDate").value = state.activeDate;
+    if (allDates.length) {
+      document.getElementById("summaryFromDate").value = allDates[0];
+      document.getElementById("summaryToDate").value = allDates[allDates.length - 1];
+    }
+  }
+  if (viewName === "settings" && state.adminUnlocked) { renderAdminEntryList(); renderPartyDirectory(); }
+}
+
+function setMobilePane(pane) {
+  state.mobilePane = pane;
+  document.getElementById("tabRecBtn").className = "pane-tab-btn" + (pane === "rec" ? " active-rec" : "");
+  document.getElementById("tabExpBtn").className = "pane-tab-btn" + (pane === "exp" ? " active-exp" : "");
+  document.getElementById("tabBothBtn").className = "pane-tab-btn" + (pane === "both" ? " active-both" : "");
+  document.getElementById("receiptsPanel").classList.toggle("pane-hidden-mobile", pane === "exp");
+  document.getElementById("expensesPanel").classList.toggle("pane-hidden-mobile", pane === "rec");
+}
+
+/* ==================== GLOBAL SEARCH ==================== */
+let lastSearchResults = [];
+
+function runGlobalSearch() {
+  const q = document.getElementById("globalSearchInput").value.trim().toLowerCase();
+  const tFilter = document.getElementById("searchTypeFilter").value;
+  const mFilter = document.getElementById("searchModeFilter").value;
+  const results = [];
+
+  Object.keys(state.days).sort().reverse().forEach(dateKey => {
+    const day = state.days[dateKey];
+    if (tFilter === "all" || tFilter === "receipt") {
+      (day.receipts || []).forEach(r => {
+        const mode = normalizeMode(r.mode);
+        if (mFilter !== "all" && mode !== mFilter) return;
+        if (!q || `${r.party} ${r.mobile} ${r.amount} ${mode} ${dateKey}`.toLowerCase().includes(q)) {
+          results.push({ date: dateKey, type: "RECEIPT", ...r, mode });
+        }
+      });
+    }
+    if (tFilter === "all" || tFilter === "expense") {
+      (day.expenses || []).forEach(e => {
+        const mode = normalizeMode(e.mode);
+        if (mFilter !== "all" && mode !== mFilter) return;
+        if (!q || `${e.party} ${e.mobile} ${e.amount} ${mode} ${dateKey}`.toLowerCase().includes(q)) {
+          results.push({ date: dateKey, type: "EXPENSE", ...e, mode });
+        }
+      });
+    }
+  });
+
+  lastSearchResults = results;
+  const stats = calcListStats(results);
+  document.getElementById("srchCount").textContent = stats.count;
+  document.getElementById("srchCashSum").textContent = fmtINR(stats.cashRec);
+  document.getElementById("srchPaytmSum").textContent = fmtINR(stats.paytmRec);
+  document.getElementById("srchRecSum").textContent = fmtINR(stats.totalRec);
+  document.getElementById("srchExpSum").textContent = fmtINR(stats.totalExp);
+  document.getElementById("srchNetSum").textContent = fmtINR(stats.net);
+
+  const tbody = document.getElementById("searchTbody");
+  if (!results.length) { tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No Records Found</td></tr>`; return; }
+  tbody.innerHTML = results.map((r, i) => `
+    <tr>
+      <td class="td-sno">${i + 1}</td>
+      <td style="font-weight:700;white-space:nowrap;">${fmtDateDisplay(r.date)}</td>
+      <td><span class="mode-pill" style="background:${r.type==='RECEIPT'?'var(--income-light)':'var(--exp-light)'};color:${r.type==='RECEIPT'?'var(--income-hdr)':'var(--exp-hdr)'};">${r.type==='RECEIPT'?'JAMA':'KHARCH'}</span></td>
+      <td class="td-amt">${fmtINR(r.amount)}</td>
+      <td class="td-mode"><span class="mode-pill pill-${r.mode}">${r.mode}</span></td>
+      <td class="td-party">${escHTML(r.party)}</td>
+      <td class="td-mob">${escHTML(r.mobile || "—")}</td>
+      <td><button class="btn-outline" style="padding:3px 8px;font-size:11px;" onclick="openDateFromList('${r.date}')">Open</button></td>
+    </tr>`).join("");
+}
+
+function calcListStats(rows) {
+  let cashRec = 0, paytmRec = 0, totalRec = 0, totalExp = 0, cashExp = 0, recCnt = 0, expCnt = 0;
+  rows.forEach(r => {
+    const a = Number(r.amount) || 0;
+    if (r.type === "RECEIPT") {
+      totalRec += a; recCnt++;
+      if (r.mode === "Cash") cashRec += a; else paytmRec += a;
+    } else {
+      totalExp += a; expCnt++;
+      if (r.mode === "Cash") cashExp += a;
+    }
+  });
+  return { count: rows.length, cashRec, paytmRec, totalRec, totalExp, cashExp, recCnt, expCnt, net: totalRec - totalExp };
+}
+
+function clearSearch() {
+  document.getElementById("globalSearchInput").value = "";
+  document.getElementById("searchTypeFilter").value = "all";
+  document.getElementById("searchModeFilter").value = "all";
+  runGlobalSearch();
+}
+function openDateFromList(dk) { loadDate(dk); switchView("cashbook"); }
+
+/* ==================== SAVED DATES HISTORY ==================== */
+function getHistoryRows(useFilterRange = false) {
+  let dates = Object.keys(state.days).sort().reverse();
+  if (useFilterRange) {
+    const f = document.getElementById("summaryFromDate").value, t = document.getElementById("summaryToDate").value;
+    if (f) dates = dates.filter(d => d >= f);
+    if (t) dates = dates.filter(d => d <= t);
+  }
+  return dates.map(d => ({ date: d, ...calcDayMetrics(d) }));
+}
+
+function renderHistory() {
+  const rows = getHistoryRows(false);
+  const tbody = document.getElementById("historyTbody"), tfoot = document.getElementById("historyTfoot");
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No Saved Dates</td></tr>`; tfoot.innerHTML = ""; return; }
+
+  let sumCash = 0, sumPaytm = 0, sumExp = 0, sumR = 0, sumE = 0;
+  tbody.innerHTML = rows.map(r => {
+    sumCash += r.cashRec; sumPaytm += r.paytmRec; sumExp += r.totalExp; sumR += r.totalRecCnt; sumE += r.totalExpCnt;
+    return `<tr>
+      <td style="font-weight:800;white-space:nowrap;">${fmtDateDisplay(r.date)}</td>
+      <td class="td-amt">${fmtINR(r.opening)}</td>
+      <td class="td-amt" style="color:var(--income-hdr);">${fmtINR(r.cashRec)}</td>
+      <td class="td-amt" style="color:var(--blue-hdr);">${fmtINR(r.paytmRec)}</td>
+      <td class="td-amt" style="color:var(--exp-hdr);">${fmtINR(r.totalExp)}</td>
+      <td class="td-amt" style="color:${r.netCash<0?'var(--red-tx)':'var(--green-hdr)'};">${fmtINR(r.netCash)}</td>
+      <td style="font-size:12px;">${r.totalRecCnt + r.totalExpCnt} (${r.totalRecCnt}R / ${r.totalExpCnt}E)</td>
+      <td style="white-space:nowrap;">
+        <button class="btn-primary" style="padding:4px 8px;font-size:11px;" onclick="openDateFromList('${r.date}')">Open</button>
+        <button class="btn-green" style="padding:4px 8px;font-size:11px;" onclick="exportColoredExcel('${r.date}')">Excel</button>
+        <button class="btn-red" style="padding:4px 8px;font-size:11px;" onclick="exportColoredPDF('${r.date}', document.getElementById('historyPdfOrient').value)">PDF</button>
+      </td>
+    </tr>`;
+  }).join("");
+
+  tfoot.innerHTML = `<tr>
+    <td>TOTAL (${rows.length} Days)</td><td>—</td><td>${fmtINR(sumCash)}</td><td>${fmtINR(sumPaytm)}</td>
+    <td>${fmtINR(sumExp)}</td><td>${fmtINR(sumCash - sumExp)}</td><td>${sumR + sumE} (${sumR}R / ${sumE}E)</td><td>—</td>
+  </tr>`;
+}
+
+/* ==================== COMPACT HIGH-DENSITY PDF HELPERS (50+ ROWS PER A4 PAGE) ==================== */
+function drawPdfHeaderAndKpis(doc, title, subLeft, subMid, subRight, kpiCards) {
+  const pageW = doc.internal.pageSize.getWidth();
+  const isPortrait = pageW < 230;
+  const margin = 6;
+  const usableW = pageW - margin * 2;
+
+  // Compact Title Banner (7.5mm)
+  doc.setFillColor(27, 54, 93);
+  doc.rect(margin, 5, usableW, 7.5, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(isPortrait ? 10 : 11.5);
+  doc.text(title, pageW / 2, 10, { align: "center" });
+
+  // Compact Slate Metadata Strip (5.5mm)
+  doc.setFillColor(44, 77, 117);
+  doc.rect(margin, 12.5, usableW, 5.2, "F");
+  doc.setFontSize(7.5);
+  doc.text(subLeft, margin + 2.5, 16);
+  doc.text(subMid, pageW / 2, 16, { align: "center" });
+  doc.text(subRight, pageW - margin - 2.5, 16, { align: "right" });
+
+  // Compact 6 KPI Cards (9.5mm total height -> leaves 260mm+ on Portrait for 55+ rows!)
+  const gap = 1.6;
+  const cardW = (usableW - gap * (kpiCards.length - 1)) / kpiCards.length;
+  const cardY = 18.8;
+
+  kpiCards.forEach((c, idx) => {
+    const x = margin + idx * (cardW + gap);
+    doc.setFillColor(...c.h);
+    doc.rect(x, cardY, cardW, 3.8, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(isPortrait ? 5.6 : 6.5);
+    doc.setFont("helvetica", "bold");
+    doc.text(c.lbl, x + cardW / 2, cardY + 2.7, { align: "center" });
+
+    doc.setFillColor(...c.b);
+    doc.rect(x, cardY + 3.8, cardW, 5.4, "F");
+    doc.setDrawColor(197, 211, 224);
+    doc.setLineWidth(0.15);
+    doc.rect(x, cardY, cardW, 9.2, "S");
+    doc.setTextColor(...c.t);
+    doc.setFontSize(isPortrait ? 7.5 : 8.5);
+    doc.text(c.val, x + cardW / 2, cardY + 7.6, { align: "center" });
+  });
+
+  return { margin, usableW, pageW, startY: 29.2, isPortrait };
+}
+
+/* ==================== 1. SINGLE DATE COLORED EXCEL & PDF ==================== */
+async function exportColoredExcel(dateKey) {
+  const dk = dateKey || state.activeDate, day = ensureDay(dk), m = calcDayMetrics(dk);
+  const rowCount = Math.max(day.receipts.length, day.expenses.length, 1);
+  if (!window.ExcelJS) return showToast("Excel Library Loading...");
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Daily Cashbook", { views: [{ state: "frozen", ySplit: 6 }] });
+  ws.columns = [
+    { width: 6 }, { width: 14 }, { width: 10 }, { width: 26 }, { width: 15 },
+    { width: 2.5 },
+    { width: 6 }, { width: 14 }, { width: 10 }, { width: 28 }, { width: 15 }
+  ];
+
+  const fill = (hex) => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + hex } });
+  const thinBorder = {
+    top: { style: "thin", color: { argb: "FFD9E1E8" } }, bottom: { style: "thin", color: { argb: "FFD9E1E8" } },
+    left: { style: "thin", color: { argb: "FFD9E1E8" } }, right: { style: "thin", color: { argb: "FFD9E1E8" } }
+  };
+  const center = { horizontal: "center", vertical: "center" };
+  const INR_FMT = '₹#,##,##0';
+
+  ws.mergeCells("A1:K1"); ws.getRow(1).height = 26;
+  ws.getCell("A1").value = "ARAVALI MARBLES  —  DAILY CASH & EXPENSE REGISTER";
+  ws.getCell("A1").font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getCell("A1").fill = fill("1B365D"); ws.getCell("A1").alignment = center;
+
+  ws.getRow(2).height = 20;
+  for (let c = 1; c <= 11; c++) ws.getCell(2, c).fill = fill("2C4D75");
+  ws.mergeCells("A2:B2"); ws.getCell("A2").value = "DATE"; ws.getCell("A2").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } }; ws.getCell("A2").alignment = center;
+  ws.mergeCells("C2:D2"); ws.getCell("C2").value = fmtDateDisplay(dk); ws.getCell("C2").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF1B365D" } }; ws.getCell("C2").fill = fill("FFFFFF"); ws.getCell("C2").alignment = center;
+  ws.mergeCells("E2:H2"); ws.getCell("E2").value = "OPENING CASH"; ws.getCell("E2").font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } }; ws.getCell("E2").alignment = center;
+  ws.mergeCells("I2:J2"); ws.getCell("I2").value = m.opening; ws.getCell("I2").numFmt = INR_FMT; ws.getCell("I2").font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF1B365D" } }; ws.getCell("I2").fill = fill("FFF8E7"); ws.getCell("I2").alignment = center;
+  ws.getCell("K2").value = `${day.receipts.length}R / ${day.expenses.length}E`; ws.getCell("K2").font = { name: "Calibri", size: 9, bold: true, color: { argb: "FFA7F3D0" } }; ws.getCell("K2").alignment = center;
+
+  const startRow = 7, endRow = startRow + rowCount - 1;
+  ws.getRow(3).height = 19; ws.getRow(4).height = 24;
+  const kpis = [
+    ["A","B", "CASH RECEIVED",   { formula: `SUMIF(C${startRow}:C${endRow},"Cash",B${startRow}:B${endRow})`, result: m.cashRec }, "1E6B52", "EBF5F0", "1E6B52"],
+    ["C","D", "PAYTM RECEIVED",  { formula: `SUMIF(C${startRow}:C${endRow},"Paytm",B${startRow}:B${endRow})`, result: m.paytmRec }, "0369A1", "E0F2FE", "0369A1"],
+    ["E","E", "TOTAL RECEIPT",   { formula: `SUM(B${startRow}:B${endRow})`, result: m.totalRec }, "1B365D", "F4F7FA", "1B365D"],
+    ["G","H", "TOTAL EXPENSE",   { formula: `SUM(H${startRow}:H${endRow})`, result: m.totalExp }, "9E2A2B", "FCEEEE", "9E2A2B"],
+    ["I","J", "NET CASH IN HAND",{ formula: `I2+A4-SUMIF(I${startRow}:I${endRow},"Cash",H${startRow}:H${endRow})`, result: m.netCash }, "15803D", m.netCash<0?"FEE2E2":"DCFCE7", m.netCash<0?"B91C1C":"15803D"],
+    ["K","K", "CASH + PAYTM",    { formula: `I2+E4-G4`, result: m.overallNet }, "2C4D75", m.overallNet<0?"FEE2E2":"FFF8E7", m.overallNet<0?"B91C1C":"9A6700"]
+  ];
+  kpis.forEach(([c1, c2, lbl, fObj, hHex, bHex, tHex]) => {
+    if (c1 !== c2) { ws.mergeCells(`${c1}3:${c2}3`); ws.mergeCells(`${c1}4:${c2}4`); }
+    const ch = ws.getCell(`${c1}3`); ch.value = lbl; ch.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } }; ch.fill = fill(hHex); ch.alignment = center;
+    const cv = ws.getCell(`${c1}4`); cv.value = fObj; cv.numFmt = INR_FMT; cv.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF" + tHex } }; cv.fill = fill(bHex); cv.alignment = center; cv.border = thinBorder;
+  });
+
+  ws.getRow(5).height = 20;
+  ws.mergeCells("A5:E5"); ws.getCell("A5").value = "RECEIPTS / INCOME (JAMA)"; ws.getCell("A5").font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FFFFFFFF" } }; ws.getCell("A5").fill = fill("1E6B52"); ws.getCell("A5").alignment = center;
+  ws.mergeCells("G5:K5"); ws.getCell("G5").value = "EXPENSES (KHARCH)"; ws.getCell("G5").font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FFFFFFFF" } }; ws.getCell("G5").fill = fill("9E2A2B"); ws.getCell("G5").alignment = center;
+
+  ws.getRow(6).height = 19;
+  ["S.NO", "AMOUNT (₹)", "MODE", "PARTY NAME", "MOBILE NO"].forEach((h, i) => {
+    const c = ws.getCell(6, i + 1); c.value = h; c.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF1E6B52" } }; c.fill = fill("EBF5F0"); c.alignment = center; c.border = thinBorder;
+  });
+  ["S.NO", "AMOUNT (₹)", "MODE", "EXPENSE / REMARK", "MOBILE NO"].forEach((h, i) => {
+    const c = ws.getCell(6, i + 7); c.value = h; c.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF9E2A2B" } }; c.fill = fill("FCEEEE"); c.alignment = center; c.border = thinBorder;
+  });
+
+  const modeColors = { Cash: { bg: "DCFCE7", tx: "15803D" }, Paytm: { bg: "E0F2FE", tx: "0369A1" } };
+  for (let i = 0; i < rowCount; i++) {
+    const rIdx = startRow + i; ws.getRow(rIdx).height = 16;
+    const zebra = i % 2 === 1;
+    const rec = day.receipts[i], lBg = fill(zebra ? "F6FAF8" : "FFFFFF");
+    for (let c = 1; c <= 5; c++) { const cell = ws.getCell(rIdx, c); cell.fill = lBg; cell.border = thinBorder; cell.alignment = center; cell.font = { name: "Calibri", size: 9.5, color: { argb: "FF1F2937" } }; }
+    if (rec) {
+      const rm = normalizeMode(rec.mode);
+      ws.getCell(rIdx, 1).value = i + 1;
+      ws.getCell(rIdx, 2).value = Number(rec.amount); ws.getCell(rIdx, 2).numFmt = INR_FMT; ws.getCell(rIdx, 2).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF1F2937" } };
+      ws.getCell(rIdx, 3).value = rm; ws.getCell(rIdx, 3).fill = fill(modeColors[rm].bg); ws.getCell(rIdx, 3).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF" + modeColors[rm].tx } };
+      ws.getCell(rIdx, 4).value = rec.party; ws.getCell(rIdx, 5).value = rec.mobile || ""; ws.getCell(rIdx, 5).numFmt = "@";
+    }
+    const exp = day.expenses[i], rBg = fill(zebra ? "FDF7F7" : "FFFFFF");
+    for (let c = 7; c <= 11; c++) { const cell = ws.getCell(rIdx, c); cell.fill = rBg; cell.border = thinBorder; cell.alignment = center; cell.font = { name: "Calibri", size: 9.5, color: { argb: "FF1F2937" } }; }
+    if (exp) {
+      const em = normalizeMode(exp.mode);
+      ws.getCell(rIdx, 7).value = i + 1;
+      ws.getCell(rIdx, 8).value = Number(exp.amount); ws.getCell(rIdx, 8).numFmt = INR_FMT; ws.getCell(rIdx, 8).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF1F2937" } };
+      ws.getCell(rIdx, 9).value = em; ws.getCell(rIdx, 9).fill = fill(modeColors[em].bg); ws.getCell(rIdx, 9).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF" + modeColors[em].tx } };
+      ws.getCell(rIdx, 10).value = exp.party; ws.getCell(rIdx, 11).value = exp.mobile || ""; ws.getCell(rIdx, 11).numFmt = "@";
+    }
+  }
+
+  ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.2, right: 0.2, top: 0.25, bottom: 0.25, header: 0.1, footer: 0.1 } };
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = `Arawali_Cashbook_${dk}.xlsx`; a.click();
+  showToast("Excel Downloaded");
+}
+
+function exportColoredPDF(dateKey, orientation = "landscape") {
+  const dk = dateKey || state.activeDate, day = ensureDay(dk), m = calcDayMetrics(dk);
+  if (!window.jspdf || !window.jspdf.jsPDF) return printDateView(dk);
+
+  const orient = orientation === "portrait" ? "portrait" : "landscape";
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: orient, unit: "mm", format: "a4" });
+
+  const kpis = [
+    { lbl: "CASH REC",     val: fmtRs(m.cashRec),    h: [30,107,82], b: [235,245,240], t: [30,107,82] },
+    { lbl: "PAYTM REC",    val: fmtRs(m.paytmRec),   h: [3,105,161], b: [224,242,254], t: [3,105,161] },
+    { lbl: "TOTAL REC",    val: fmtRs(m.totalRec),   h: [27,54,93],  b: [244,247,250], t: [27,54,93] },
+    { lbl: "TOTAL EXP",    val: fmtRs(m.totalExp),   h: [158,42,43], b: [252,238,238], t: [158,42,43] },
+    { lbl: "NET CASH",     val: fmtRs(m.netCash),    h: [21,128,61], b: m.netCash<0?[254,226,226]:[220,252,231], t: m.netCash<0?[185,28,28]:[21,128,61] },
+    { lbl: "CASH + PAYTM", val: fmtRs(m.overallNet), h: [44,77,117], b: m.overallNet<0?[254,226,226]:[255,248,231], t: m.overallNet<0?[185,28,28]:[154,103,0] }
+  ];
+
+  const { margin, usableW, pageW, startY, isPortrait } = drawPdfHeaderAndKpis(
+    doc, "ARAVALI MARBLES  —  DAILY CASH & EXPENSE REGISTER",
+    `DATE: ${fmtDateDisplay(dk)}`, `OPENING: ${fmtRs(m.opening)}`, `ENTRIES: ${m.totalRecCnt}R / ${m.totalExpCnt}E`, kpis
+  );
+
+  const maxRows = Math.max(day.receipts.length, day.expenses.length, 1);
+  const bodyRows = [];
+  for (let i = 0; i < maxRows; i++) {
+    const r = day.receipts[i], e = day.expenses[i];
+    bodyRows.push([
+      r ? String(i + 1) : "", r ? Number(r.amount).toLocaleString("en-IN") : "", r ? normalizeMode(r.mode) : "", r ? r.party : "", r ? (r.mobile || "") : "",
+      "",
+      e ? String(i + 1) : "", e ? Number(e.amount).toLocaleString("en-IN") : "", e ? normalizeMode(e.mode) : "", e ? e.party : "", e ? (e.mobile || "") : ""
+    ]);
+  }
+
+  // Exact proportions fitting 198mm (Portrait) or 285mm (Landscape) with 50+ rows per page!
+  const colW = isPortrait
+    ? [7, 15, 11, 44, 20.5, 3, 7, 15, 11, 44, 20.5]      // sum = 198mm
+    : [9, 22, 15, 67, 27.5, 4, 9, 22, 15, 67, 27.5];     // sum = 285mm
+
+  const colStyles = {};
+  colW.forEach((w, idx) => {
+    colStyles[idx] = { cellWidth: w };
+    if (idx === 1 || idx === 2 || idx === 7 || idx === 8) colStyles[idx].fontStyle = "bold";
+    if (idx === 5) { colStyles[idx].fillColor = [255,255,255]; colStyles[idx].lineWidth = 0; }
+  });
+
+  doc.autoTable({
+    startY,
+    margin: { left: margin, right: margin, top: 6, bottom: 7 },
+    tableWidth: usableW,
+    head: [
+      [
+        { content: "RECEIPTS / INCOME (JAMA)", colSpan: 5, styles: { fillColor: [30,107,82], textColor: 255, fontSize: isPortrait ? 7 : 8 } },
+        { content: "", styles: { fillColor: [255,255,255] } },
+        { content: "EXPENSES (KHARCH)", colSpan: 5, styles: { fillColor: [158,42,43], textColor: 255, fontSize: isPortrait ? 7 : 8 } }
+      ],
+      [
+        { content: "NO", styles: { fillColor: [235,245,240], textColor: [30,107,82] } },
+        { content: "AMOUNT", styles: { fillColor: [235,245,240], textColor: [30,107,82] } },
+        { content: "MODE", styles: { fillColor: [235,245,240], textColor: [30,107,82] } },
+        { content: "PARTY NAME", styles: { fillColor: [235,245,240], textColor: [30,107,82] } },
+        { content: "MOBILE", styles: { fillColor: [235,245,240], textColor: [30,107,82] } },
+        { content: "", styles: { fillColor: [255,255,255] } },
+        { content: "NO", styles: { fillColor: [252,238,238], textColor: [158,42,43] } },
+        { content: "AMOUNT", styles: { fillColor: [252,238,238], textColor: [158,42,43] } },
+        { content: "MODE", styles: { fillColor: [252,238,238], textColor: [158,42,43] } },
+        { content: "EXPENSE / REMARK", styles: { fillColor: [252,238,238], textColor: [158,42,43] } },
+        { content: "MOBILE", styles: { fillColor: [252,238,238], textColor: [158,42,43] } }
+      ]
+    ],
+    body: bodyRows,
+    theme: "grid",
+    styles: {
+      halign: "center", valign: "middle",
+      fontSize: isPortrait ? 6.5 : 7,
+      cellPadding: { top: 0.55, bottom: 0.55, left: 0.8, right: 0.8 },
+      minCellHeight: isPortrait ? 3.9 : 3.3,
+      lineColor: [217,225,232], lineWidth: 0.15, textColor: [31,41,55]
+    },
+    columnStyles: colStyles,
+    didParseCell: (data) => {
+      if (data.section === "body") {
+        const isZebra = data.row.index % 2 === 1;
+        if (data.column.index < 5 && isZebra) data.cell.styles.fillColor = [246, 250, 248];
+        if (data.column.index > 5 && isZebra) data.cell.styles.fillColor = [253, 247, 247];
+        if (data.column.index === 2 || data.column.index === 8) {
+          if (data.cell.raw === "Cash")  { data.cell.styles.fillColor = [220,252,231]; data.cell.styles.textColor = [21,128,61]; }
+          if (data.cell.raw === "Paytm") { data.cell.styles.fillColor = [224,242,254]; data.cell.styles.textColor = [3,105,161]; }
+        }
+      }
+    },
+    didDrawPage: () => {
+      const pH = doc.internal.pageSize.getHeight();
+      doc.setFontSize(6.8); doc.setTextColor(100);
+      doc.text(`ARAWALI MARBLES — ${fmtDateDisplay(dk)}`, margin, pH - 3);
+      doc.text(`Page ${doc.internal.getNumberOfPages()}`, pageW - margin, pH - 3, { align: "right" });
+    }
+  });
+
+  doc.save(`Arawali_Cashbook_${dk}_${orient}.pdf`);
+  showToast("PDF Downloaded");
+}
+
+function printDateView(dk) { if (dk && dk !== state.activeDate) loadDate(dk); switchView("cashbook"); setTimeout(() => window.print(), 200); }
+
+/* ==================== 2. UPGRADED SEARCH & RANGE COLORED EXCEL + HIGH-DENSITY PDF ==================== */
+function collectRangeData() {
+  const from = document.getElementById("exportFromDate").value, to = document.getElementById("exportToDate").value;
+  if (!from || !to) { showToast("Select Dates"); return null; }
+  const rows = [];
+  Object.keys(state.days).filter(d => d >= from && d <= to).sort().forEach(dk => {
+    const day = state.days[dk];
+    (day.receipts||[]).forEach(r => rows.push({ date: dk, type: "RECEIPT", ...r, mode: normalizeMode(r.mode) }));
+    (day.expenses||[]).forEach(e => rows.push({ date: dk, type: "EXPENSE", ...e, mode: normalizeMode(e.mode) }));
+  });
+  return { from, to, rows };
+}
+
+async function exportRangeExcel() {
+  const data = collectRangeData();
+  if (!data || !data.rows.length) return showToast("No Entries");
+  await buildExecutiveListExcel(data.rows, `ARAWALI MARBLES — REPORT (${fmtDateDisplay(data.from)} TO ${fmtDateDisplay(data.to)})`, `Arawali_Report_${data.from}_to_${data.to}.xlsx`);
+}
+
+async function exportSearchExcel() {
+  if (!lastSearchResults.length) return showToast("No Results");
+  const q = document.getElementById("globalSearchInput").value.trim().toUpperCase() || "ALL";
+  await buildExecutiveListExcel(lastSearchResults, `ARAWALI MARBLES — SEARCH REPORT (${q})`, `Arawali_Search_${q.replace(/\W+/g,"_")}.xlsx`);
+}
+
+async function buildExecutiveListExcel(rows, title, filename) {
+  if (!window.ExcelJS) return showToast("Excel Library Loading...");
+  const s = calcListStats(rows);
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Report", { views: [{ state: "frozen", ySplit: 5 }] });
+  ws.columns = [
+    { width: 7 }, { width: 14 }, { width: 13 }, { width: 15 }, { width: 11 }, { width: 34 }, { width: 16 }
+  ];
+
+  const fill = (hex) => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + hex } });
+  const thinBorder = {
+    top: { style: "thin", color: { argb: "FFD9E1E8" } }, bottom: { style: "thin", color: { argb: "FFD9E1E8" } },
+    left: { style: "thin", color: { argb: "FFD9E1E8" } }, right: { style: "thin", color: { argb: "FFD9E1E8" } }
+  };
+  const center = { horizontal: "center", vertical: "center" };
+  const INR_FMT = '₹#,##,##0';
+
+  // Row 1: Navy Title Banner
+  ws.mergeCells("A1:G1"); ws.getRow(1).height = 28;
+  ws.getCell("A1").value = title;
+  ws.getCell("A1").font = { name: "Calibri", size: 13.5, bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getCell("A1").fill = fill("1B365D"); ws.getCell("A1").alignment = center;
+
+  // Rows 2-3: 6 Live Colored Summary KPI Cards (With Formulas!)
+  const startRow = 6, endRow = startRow + rows.length - 1;
+  ws.getRow(2).height = 19; ws.getRow(3).height = 24;
+  const kpis = [
+    ["A","B", "CASH RECEIVED",  { formula: `SUMIFS(D${startRow}:D${endRow},C${startRow}:C${endRow},"JAMA",E${startRow}:E${endRow},"Cash")`, result: s.cashRec }, "1E6B52", "EBF5F0", "1E6B52"],
+    ["C","C", "PAYTM RECEIVED", { formula: `SUMIFS(D${startRow}:D${endRow},C${startRow}:C${endRow},"JAMA",E${startRow}:E${endRow},"Paytm")`, result: s.paytmRec }, "0369A1", "E0F2FE", "0369A1"],
+    ["D","D", "TOTAL RECEIPT",  { formula: `SUMIF(C${startRow}:C${endRow},"JAMA",D${startRow}:D${endRow})`, result: s.totalRec }, "1B365D", "F4F7FA", "1B365D"],
+    ["E","E", "TOTAL EXPENSE",  { formula: `SUMIF(C${startRow}:C${endRow},"KHARCH",D${startRow}:D${endRow})`, result: s.totalExp }, "9E2A2B", "FCEEEE", "9E2A2B"],
+    ["F","F", "NET BALANCE",    { formula: `D3-E3`, result: s.net }, "15803D", s.net<0?"FEE2E2":"DCFCE7", s.net<0?"B91C1C":"15803D"],
+    ["G","G", "TOTAL ENTRIES",  `${s.count} (${s.recCnt}R / ${s.expCnt}E)`, "2C4D75", "FFF8E7", "9A6700"]
+  ];
+  kpis.forEach(([c1, c2, lbl, val, hHex, bHex, tHex], idx) => {
+    if (c1 !== c2) { ws.mergeCells(`${c1}2:${c2}2`); ws.mergeCells(`${c1}3:${c2}3`); }
+    const ch = ws.getCell(`${c1}2`); ch.value = lbl; ch.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } }; ch.fill = fill(hHex); ch.alignment = center;
+    const cv = ws.getCell(`${c1}3`); cv.value = val; if (idx < 5) cv.numFmt = INR_FMT;
+    cv.font = { name: "Calibri", size: 11.5, bold: true, color: { argb: "FF" + tHex } }; cv.fill = fill(bHex); cv.alignment = center; cv.border = thinBorder;
+  });
+
+  // Row 4: Thin spacer
+  ws.getRow(4).height = 6;
+
+  // Row 5: Colored Table Header
+  ws.getRow(5).height = 22;
+  ["S.NO", "DATE", "TYPE", "AMOUNT (₹)", "MODE", "PARTY / REMARK", "MOBILE NO"].forEach((h, i) => {
+    const c = ws.getCell(5, i + 1); c.value = h;
+    c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = fill("2C4D75"); c.alignment = center; c.border = thinBorder;
+  });
+
+  // Rows 6+: Exact Entries with Full Borders, Zebra & Colored Pills
+  rows.forEach((r, i) => {
+    const rIdx = startRow + i;
+    ws.getRow(rIdx).height = 17;
+    const isRec = r.type === "RECEIPT";
+    const rowBg = fill(i % 2 === 1 ? "F4F7FA" : "FFFFFF");
+
+    const vals = [i + 1, fmtDateDisplay(r.date), isRec ? "JAMA" : "KHARCH", Number(r.amount), r.mode, r.party, r.mobile || ""];
+    vals.forEach((v, ci) => {
+      const c = ws.getCell(rIdx, ci + 1);
+      c.value = v; c.fill = rowBg; c.border = thinBorder; c.alignment = center;
+      c.font = { name: "Calibri", size: 9.5, color: { argb: "FF1F2937" } };
+    });
+
+    // Type badge color
+    ws.getCell(rIdx, 3).fill = fill(isRec ? "EBF5F0" : "FCEEEE");
+    ws.getCell(rIdx, 3).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: isRec ? "FF1E6B52" : "FF9E2A2B" } };
+
+    // Amount format & bold
+    ws.getCell(rIdx, 4).numFmt = INR_FMT;
+    ws.getCell(rIdx, 4).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: isRec ? "FF1E6B52" : "FF9E2A2B" } };
+
+    // Mode badge color
+    const isCash = r.mode === "Cash";
+    ws.getCell(rIdx, 5).fill = fill(isCash ? "DCFCE7" : "E0F2FE");
+    ws.getCell(rIdx, 5).font = { name: "Calibri", size: 9.5, bold: true, color: { argb: isCash ? "FF15803D" : "FF0369A1" } };
+
+    ws.getCell(rIdx, 7).numFmt = "@";
+  });
+
+  // Bottom Total Row
+  const totIdx = endRow + 1;
+  ws.getRow(totIdx).height = 22;
+  const totVals = ["TOTAL", `${s.count} Entries`, `JAMA: ${s.recCnt} | KHARCH: ${s.expCnt}`, { formula: `D3-E3`, result: s.net }, "NET", `REC: ${fmtINR(s.totalRec)}  |  EXP: ${fmtINR(s.totalExp)}`, ""];
+  totVals.forEach((v, ci) => {
+    const c = ws.getCell(totIdx, ci + 1); c.value = v;
+    c.fill = fill("1B365D"); c.border = thinBorder; c.alignment = center;
+    c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    if (ci === 3) c.numFmt = INR_FMT;
+  });
+
+  ws.pageSetup = { orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.2, right: 0.2, top: 0.25, bottom: 0.25, header: 0.1, footer: 0.1 } };
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = filename; a.click();
+  showToast("Excel Downloaded");
+}
+
+function exportRangePDF() {
+  const data = collectRangeData();
+  if (!data || !data.rows.length) return showToast("No Entries");
+  const orient = document.getElementById("rangePdfOrient").value;
+  buildExecutiveListPDF(data.rows, `ARAWALI MARBLES — REPORT (${fmtDateDisplay(data.from)} TO ${fmtDateDisplay(data.to)})`, `Arawali_Report_${data.from}_to_${data.to}_${orient}.pdf`, orient);
+}
+
+function exportSearchPDF() {
+  if (!lastSearchResults.length) return showToast("No Results");
+  const q = document.getElementById("globalSearchInput").value.trim().toUpperCase() || "ALL";
+  const orient = document.getElementById("searchPdfOrient").value;
+  buildExecutiveListPDF(lastSearchResults, `ARAWALI MARBLES — SEARCH REPORT (${q})`, `Arawali_Search_${q.replace(/\W+/g,"_")}_${orient}.pdf`, orient);
+}
+
+function buildExecutiveListPDF(rows, title, filename, orientation = "portrait") {
+  if (!window.jspdf || !window.jspdf.jsPDF) return showToast("PDF Library Loading...");
+  const s = calcListStats(rows);
+  const orient = orientation === "landscape" ? "landscape" : "portrait";
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: orient, unit: "mm", format: "a4" });
+
+  const kpis = [
+    { lbl: "CASH REC",    val: fmtRs(s.cashRec),  h: [30,107,82], b: [235,245,240], t: [30,107,82] },
+    { lbl: "PAYTM REC",   val: fmtRs(s.paytmRec), h: [3,105,161], b: [224,242,254], t: [3,105,161] },
+    { lbl: "TOTAL REC",   val: fmtRs(s.totalRec), h: [27,54,93],  b: [244,247,250], t: [27,54,93] },
+    { lbl: "TOTAL EXP",   val: fmtRs(s.totalExp), h: [158,42,43], b: [252,238,238], t: [158,42,43] },
+    { lbl: "NET BALANCE", val: fmtRs(s.net),      h: [21,128,61], b: s.net<0?[254,226,226]:[220,252,231], t: s.net<0?[185,28,28]:[21,128,61] },
+    { lbl: "ENTRIES",     val: `${s.count} (${s.recCnt}R/${s.expCnt}E)`, h: [44,77,117], b: [255,248,231], t: [154,103,0] }
+  ];
+
+  const { margin, usableW, pageW, startY, isPortrait } = drawPdfHeaderAndKpis(
+    doc, title,
+    `MATCHES: ${s.count}`, `RECEIPTS: ${s.recCnt} | EXPENSES: ${s.expCnt}`, `DATE: ${fmtDateDisplay(getTodayISO())}`, kpis
+  );
+
+  // Column widths exact sum = 198mm (Portrait) or 285mm (Landscape)
+  const colW = isPortrait
+    ? [10, 22, 18, 25, 16, 78, 29]      // sum = 198mm -> 55-60 rows/page!
+    : [12, 28, 24, 34, 22, 125, 40];    // sum = 285mm -> 50+ rows/page!
+
+  const colStyles = {};
+  colW.forEach((w, idx) => { colStyles[idx] = { cellWidth: w }; });
+  colStyles[2].fontStyle = "bold";
+  colStyles[3].fontStyle = "bold";
+  colStyles[4].fontStyle = "bold";
+
+  doc.autoTable({
+    startY,
+    margin: { left: margin, right: margin, top: 6, bottom: 7 },
+    tableWidth: usableW,
+    head: [["S.NO", "DATE", "TYPE", "AMOUNT (Rs.)", "MODE", "PARTY / REMARK", "MOBILE NO"]],
+    body: rows.map((r, i) => [
+      String(i + 1), fmtDateDisplay(r.date), r.type === "RECEIPT" ? "JAMA" : "KHARCH",
+      Number(r.amount).toLocaleString("en-IN"), r.mode, r.party, r.mobile || ""
+    ]),
+    foot: [[
+      "TOTAL", `${s.count} Rows`, `${s.recCnt}R / ${s.expCnt}E`, fmtRs(s.net), "NET",
+      `REC: ${fmtRs(s.totalRec)}  |  EXP: ${fmtRs(s.totalExp)}`, ""
+    ]],
+    theme: "grid",
+    headStyles: { fillColor: [44, 77, 117], textColor: 255, halign: "center", fontStyle: "bold", fontSize: isPortrait ? 7.5 : 7.5 },
+    footStyles: { fillColor: [27, 54, 93], textColor: 255, halign: "center", fontStyle: "bold", fontSize: isPortrait ? 7.5 : 7.5 },
+    styles: {
+      halign: "center", valign: "middle",
+      fontSize: isPortrait ? 7.2 : 6.8,
+      cellPadding: { top: 0.65, bottom: 0.65, left: 1, right: 1 },
+      minCellHeight: isPortrait ? 4.1 : 3.25,
+      lineColor: [217,225,232], lineWidth: 0.15, textColor: [31,41,55]
+    },
+    columnStyles: colStyles,
+    didParseCell: (data) => {
+      if (data.section === "body") {
+        const isRec = rows[data.row.index].type === "RECEIPT";
+        if (data.row.index % 2 === 1) data.cell.styles.fillColor = [246, 249, 252];
+        if (data.column.index === 2) {
+          data.cell.styles.fillColor = isRec ? [235,245,240] : [252,238,238];
+          data.cell.styles.textColor = isRec ? [30,107,82] : [158,42,43];
+        }
+        if (data.column.index === 3) {
+          data.cell.styles.textColor = isRec ? [30,107,82] : [158,42,43];
+        }
+        if (data.column.index === 4) {
+          const isCash = data.cell.raw === "Cash";
+          data.cell.styles.fillColor = isCash ? [220,252,231] : [224,242,254];
+          data.cell.styles.textColor = isCash ? [21,128,61] : [3,105,161];
+        }
+      }
+    },
+    didDrawPage: () => {
+      const pH = doc.internal.pageSize.getHeight();
+      doc.setFontSize(6.8); doc.setTextColor(100);
+      doc.text(title, margin, pH - 3);
+      doc.text(`Page ${doc.internal.getNumberOfPages()}`, pageW - margin, pH - 3, { align: "right" });
+    }
+  });
+
+  doc.save(filename);
+  showToast("PDF Downloaded");
+}
+
+/* ==================== 3. DAILY SUMMARY (ALL DATES) EXCEL & PDF ==================== */
+async function exportHistorySummaryExcel(useRange = false) {
+  const rows = getHistoryRows(useRange);
+  if (!rows.length) return showToast("No Dates Found");
+  if (!window.ExcelJS) return showToast("Excel Library Loading...");
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Daily Summary", { views: [{ state: "frozen", ySplit: 2 }] });
+  ws.columns = [{ width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 19 }];
+  const fill = (hex) => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + hex } });
+  const thinBorder = { top: { style: "thin", color: { argb: "FFD9E1E8" } }, bottom: { style: "thin", color: { argb: "FFD9E1E8" } }, left: { style: "thin", color: { argb: "FFD9E1E8" } }, right: { style: "thin", color: { argb: "FFD9E1E8" } } };
+  const center = { horizontal: "center", vertical: "center" };
+  const INR_FMT = '₹#,##,##0';
+
+  ws.mergeCells("A1:G1"); ws.getRow(1).height = 28;
+  ws.getCell("A1").value = "ARAVALI MARBLES  —  DATE-WISE DAILY SUMMARY";
+  ws.getCell("A1").font = { name: "Calibri", size: 13.5, bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getCell("A1").fill = fill("1B365D"); ws.getCell("A1").alignment = center;
+
+  ws.getRow(2).height = 22;
+  ["DATE", "OPENING", "CASH REC", "PAYTM REC", "TOTAL EXP", "NET CASH", "ENTRIES"].forEach((h, i) => {
+    const c = ws.getCell(2, i + 1); c.value = h;
+    c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF1E6B52" } };
+    c.fill = fill("EBF5F0"); c.alignment = center; c.border = thinBorder;
+  });
+
+  let sumCash = 0, sumPaytm = 0, sumExp = 0, sumR = 0, sumE = 0;
+  rows.forEach((r, idx) => {
+    sumCash += r.cashRec; sumPaytm += r.paytmRec; sumExp += r.totalExp; sumR += r.totalRecCnt; sumE += r.totalExpCnt;
+    const rIdx = 3 + idx; ws.getRow(rIdx).height = 17;
+    const bg = fill(idx % 2 === 1 ? "F6FAF8" : "FFFFFF");
+    const vals = [fmtDateDisplay(r.date), r.opening, r.cashRec, r.paytmRec, r.totalExp, r.netCash, `${r.totalRecCnt + r.totalExpCnt} (${r.totalRecCnt}R / ${r.totalExpCnt}E)`];
+    const colors = ["1F2937", "1F2937", "1E6B52", "0369A1", "9E2A2B", r.netCash < 0 ? "B91C1C" : "15803D", "5A6B7C"];
+    vals.forEach((v, ci) => {
+      const cell = ws.getCell(rIdx, ci + 1); cell.value = v; cell.fill = bg; cell.border = thinBorder; cell.alignment = center;
+      cell.font = { name: "Calibri", size: 9.5, bold: ci !== 6, color: { argb: "FF" + colors[ci] } };
+      if (ci >= 1 && ci <= 5) cell.numFmt = INR_FMT;
+    });
+  });
+
+  const totRowIdx = 3 + rows.length; ws.getRow(totRowIdx).height = 22;
+  const endData = totRowIdx - 1;
+  const totVals = [`TOTAL (${rows.length} Days)`, "—", { formula: `SUM(C3:C${endData})`, result: sumCash }, { formula: `SUM(D3:D${endData})`, result: sumPaytm }, { formula: `SUM(E3:E${endData})`, result: sumExp }, { formula: `C${totRowIdx}-E${totRowIdx}`, result: sumCash - sumExp }, `${sumR + sumE} (${sumR}R / ${sumE}E)`];
+  totVals.forEach((v, ci) => {
+    const cell = ws.getCell(totRowIdx, ci + 1); cell.value = v; cell.fill = fill("1B365D"); cell.border = thinBorder; cell.alignment = center;
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+    if (ci >= 2 && ci <= 5) cell.numFmt = INR_FMT;
+  });
+
+  ws.pageSetup = { orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.2, right: 0.2, top: 0.25, bottom: 0.25, header: 0.1, footer: 0.1 } };
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = `Arawali_Daily_Summary_${getTodayISO()}.xlsx`; a.click();
+  showToast("Summary Excel Downloaded");
+}
+
+function exportHistorySummaryPDF(useRange = false, orientOverride = null) {
+  const rows = getHistoryRows(useRange);
+  if (!rows.length) return showToast("No Dates Found");
+  if (!window.jspdf || !window.jspdf.jsPDF) return showToast("PDF Library Loading...");
+
+  const orient = (orientOverride || document.getElementById("historyPdfOrient").value) === "landscape" ? "landscape" : "portrait";
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: orient, unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth(), isPortrait = orient === "portrait";
+  const margin = 6, usableW = pageW - margin * 2;
+
+  doc.setFillColor(27, 54, 93); doc.rect(margin, 5, usableW, 8, "F");
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(isPortrait ? 10.5 : 12);
+  doc.text("ARAVALI MARBLES  —  DATE-WISE DAILY SUMMARY", pageW / 2, 10.5, { align: "center" });
+
+  let sumCash = 0, sumPaytm = 0, sumExp = 0, sumR = 0, sumE = 0;
+  const body = rows.map(r => {
+    sumCash += r.cashRec; sumPaytm += r.paytmRec; sumExp += r.totalExp; sumR += r.totalRecCnt; sumE += r.totalExpCnt;
+    return [fmtDateDisplay(r.date), fmtRs(r.opening), fmtRs(r.cashRec), fmtRs(r.paytmRec), fmtRs(r.totalExp), fmtRs(r.netCash), `${r.totalRecCnt + r.totalExpCnt} (${r.totalRecCnt}R/${r.totalExpCnt}E)`];
+  });
+
+  doc.autoTable({
+    startY: 15,
+    margin: { left: margin, right: margin, top: 6, bottom: 7 },
+    tableWidth: usableW,
+    head: [["DATE", "OPENING", "CASH REC", "PAYTM REC", "TOTAL EXP", "NET CASH", "ENTRIES"]],
+    body,
+    foot: [[`TOTAL (${rows.length}D)`, "—", fmtRs(sumCash), fmtRs(sumPaytm), fmtRs(sumExp), fmtRs(sumCash - sumExp), `${sumR + sumE} (${sumR}R/${sumE}E)`]],
+    theme: "grid",
+    headStyles: { fillColor: [235, 245, 240], textColor: [30, 107, 82], halign: "center", fontStyle: "bold", fontSize: 7.5 },
+    footStyles: { fillColor: [27, 54, 93], textColor: 255, halign: "center", fontStyle: "bold", fontSize: 7.5 },
+    styles: {
+      halign: "center", valign: "middle",
+      fontSize: isPortrait ? 7.3 : 7,
+      cellPadding: { top: 0.7, bottom: 0.7, left: 1, right: 1 },
+      minCellHeight: isPortrait ? 4.2 : 3.4,
+      lineColor: [217,225,232], lineWidth: 0.15
+    },
+    didParseCell: (data) => {
+      if (data.section === "body") {
+        if (data.row.index % 2 === 1) data.cell.styles.fillColor = [246, 250, 248];
+        if (data.column.index === 0) data.cell.styles.fontStyle = "bold";
+        if (data.column.index === 2) { data.cell.styles.textColor = [30, 107, 82]; data.cell.styles.fontStyle = "bold"; }
+        if (data.column.index === 3) { data.cell.styles.textColor = [3, 105, 161]; data.cell.styles.fontStyle = "bold"; }
+        if (data.column.index === 4) { data.cell.styles.textColor = [158, 42, 43]; data.cell.styles.fontStyle = "bold"; }
+        if (data.column.index === 5) {
+          data.cell.styles.textColor = rows[data.row.index].netCash < 0 ? [185, 28, 28] : [21, 128, 61];
+          data.cell.styles.fontStyle = "bold";
+        }
+      }
+    },
+    didDrawPage: () => {
+      const pH = doc.internal.pageSize.getHeight();
+      doc.setFontSize(6.8); doc.setTextColor(100);
+      doc.text("ARAWALI MARBLES — DAILY SUMMARY", margin, pH - 3);
+      doc.text(`Page ${doc.internal.getNumberOfPages()}`, pageW - margin, pH - 3, { align: "right" });
+    }
+  });
+
+  doc.save(`Arawali_Daily_Summary_${getTodayISO()}_${orient}.pdf`);
+  showToast("Summary PDF Downloaded");
+}
+
+/* ==================== SETTINGS & ADMIN ==================== */
+let pinBuffer = "";
+function updatePinDots() { for (let i = 0; i < 4; i++) document.getElementById("pd" + i).classList.toggle("filled", i < pinBuffer.length); document.getElementById("pinTextInput").value = pinBuffer; }
+function pinPress(d) { if (pinBuffer.length >= 4) return; pinBuffer += d; updatePinDots(); document.getElementById("pinError").textContent = ""; if (pinBuffer.length === 4) verifyPin(); }
+function onPinText(v) { pinBuffer = cleanMobile(v).slice(0, 4); updatePinDots(); if (pinBuffer.length === 4) verifyPin(); }
+function pinBack() { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); }
+function pinClear() { pinBuffer = ""; updatePinDots(); document.getElementById("pinError").textContent = ""; }
+
+function verifyPin() {
+  if (pinBuffer === ADMIN_PIN) {
+    state.adminUnlocked = true; state.showAdminCols = true; pinBuffer = ""; updatePinDots();
+    document.getElementById("settingsLocked").style.display = "none";
+    document.getElementById("settingsUnlocked").style.display = "block";
+    document.getElementById("adminBadge").classList.add("on");
+    document.getElementById("toggleAdminActions").checked = true;
+    document.getElementById("adminManageDate").value = state.activeDate;
+    document.getElementById("credNewUser").value = state.auth.userId;
+    document.getElementById("credNewPass").value = state.auth.password;
+    renderCashbook(); renderAdminEntryList(); renderPartyDirectory(); showToast("Unlocked");
+  } else { document.getElementById("pinError").textContent = "Wrong PIN"; pinBuffer = ""; setTimeout(updatePinDots, 250); }
+}
+function lockSettings() {
+  state.adminUnlocked = false; state.showAdminCols = false;
+  document.getElementById("settingsLocked").style.display = "block";
+  document.getElementById("settingsUnlocked").style.display = "none";
+  document.getElementById("adminBadge").classList.remove("on");
+  renderCashbook(); showToast("Locked");
+}
+function toggleAdminEditMode(checked) { state.showAdminCols = checked; renderCashbook(); }
+
+function renderAdminEntryList() {
+  const d = document.getElementById("adminManageDate").value || state.activeDate, day = ensureDay(d);
+  const rows = [...day.receipts.map(r => ({ ...r, type: "receipt", mode: normalizeMode(r.mode) })), ...day.expenses.map(e => ({ ...e, type: "expense", mode: normalizeMode(e.mode) }))];
+  const tbody = document.getElementById("adminManageTbody");
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No Entries</td></tr>`; return; }
+  tbody.innerHTML = rows.map(r => `<tr>
+    <td><span class="mode-pill" style="background:${r.type==='receipt'?'var(--income-light)':'var(--exp-light)'};color:${r.type==='receipt'?'var(--income-hdr)':'var(--exp-hdr)'};">${r.type==='receipt'?'JAMA':'KHARCH'}</span></td>
+    <td class="td-amt">${fmtINR(r.amount)}</td>
+    <td class="td-mode"><span class="mode-pill pill-${r.mode}">${r.mode}</span></td>
+    <td class="td-party">${escHTML(r.party)}</td>
+    <td class="td-mob">${escHTML(r.mobile || "—")}</td>
+    <td class="td-act"><button class="icon-btn edit-b" onclick="openEditModal('${d}','${r.type}','${r.id}')">✏️</button><button class="icon-btn del-b" onclick="deleteEntry('${d}','${r.type}','${r.id}')">🗑️</button></td>
+  </tr>`).join("");
+}
+
+function openEditModal(dk, type, id) {
+  if (!state.adminUnlocked) return showToast("Unlock Settings First");
+  const item = (type === "receipt" ? ensureDay(dk).receipts : ensureDay(dk).expenses).find(x => x.id === id);
+  if (!item) return;
+  document.getElementById("editModalTitle").textContent = `Edit (${fmtDateDisplay(dk)})`;
+  document.getElementById("editDateKey").value = dk; document.getElementById("editType").value = type; document.getElementById("editId").value = id;
+  document.getElementById("editAmt").value = item.amount; document.getElementById("editMode").value = normalizeMode(item.mode);
+  document.getElementById("editParty").value = item.party; document.getElementById("editMob").value = item.mobile || "";
+  document.getElementById("editModal").classList.add("open");
+}
+function closeEditModal() { document.getElementById("editModal").classList.remove("open"); }
+
+async function saveEditedEntry() {
+  const dk = document.getElementById("editDateKey").value, type = document.getElementById("editType").value, id = document.getElementById("editId").value;
+  const item = (type === "receipt" ? ensureDay(dk).receipts : ensureDay(dk).expenses).find(x => x.id === id);
+  if (!item) return;
+  const newAmt = Number(document.getElementById("editAmt").value), newParty = document.getElementById("editParty").value.trim().toUpperCase(), newMob = cleanMobile(document.getElementById("editMob").value);
+  if (!newAmt || newAmt <= 0 || !newParty) return showToast("Invalid Data");
+  item.amount = newAmt; item.mode = normalizeMode(document.getElementById("editMode").value); item.party = newParty; item.mobile = newMob;
+  await persistDay(dk); if (newMob.length >= 6) await persistParty(newMob, newParty);
+  closeEditModal(); renderCashbook(); renderAdminEntryList(); renderPartyDirectory(); showToast("Updated");
+}
+
+async function deleteEntry(dk, type, id) {
+  if (!state.adminUnlocked) return showToast("Unlock Settings First");
+  if (!confirm("Delete this entry?")) return;
+  const day = ensureDay(dk);
+  if (type === "receipt") day.receipts = day.receipts.filter(x => x.id !== id); else day.expenses = day.expenses.filter(x => x.id !== id);
+  await persistDay(dk); renderCashbook(); renderAdminEntryList(); showToast("Deleted");
+}
+
+function renderPartyDirectory() {
+  const entries = Object.entries(state.parties).sort((a,b) => a[1].localeCompare(b[1]));
+  document.getElementById("partyDirCount").textContent = `${entries.length} Contacts`;
+  const tbody = document.getElementById("partyDirTbody");
+  tbody.innerHTML = entries.length === 0 ? `<tr><td colspan="3" class="empty-state">No Contacts</td></tr>`
+    : entries.map(([mob, name]) => `<tr><td style="font-weight:700;color:var(--navy-dark);">${escHTML(mob)}</td><td style="font-weight:600;">${escHTML(name)}</td><td><button class="icon-btn del-b" onclick="deleteParty('${mob}')">🗑️</button></td></tr>`).join("");
+}
+
+async function addPartyManual() {
+  const m = cleanMobile(document.getElementById("newDirMob").value), n = document.getElementById("newDirName").value.trim().toUpperCase();
+  if (m.length < 6 || !n) return showToast("Enter Valid Mobile & Name");
+  await persistParty(m, n); document.getElementById("newDirMob").value = ""; document.getElementById("newDirName").value = "";
+  renderPartyDirectory(); showToast("Contact Saved");
+}
+
+async function deleteParty(mob) {
+  if (!confirm(`Delete ${mob}?`)) return;
+  delete state.parties[mob]; if (useIDB && idb) await idbDelete("parties", mob);
+  mirrorToLocalStorage();
+  const p = getPendingSync();
+  p.deletedParties[mob] = true;
+  delete p.dirtyParties[mob];
+  savePendingSync(p);
+  if (fbDb && fbConnected && navigator.onLine) await flushPendingSync(false);
+  else updateSyncBadgeNow();
+  renderPartyDirectory(); showToast("Deleted");
+}
+
+function downloadBackup() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "ARAWALI MARBLES", exportedAt: new Date().toISOString(), days: state.days, parties: state.parties, auth: state.auth }, null, 2)], { type: "application/json" }));
+  a.download = `Arawali_Backup_${getTodayISO()}.json`; a.click(); showToast("Backup Downloaded");
+}
+
+function restoreBackup(ev) {
+  const file = ev.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed.days || typeof parsed.days !== "object") throw new Error("Invalid");
+      if (confirm("OK = Replace All\nCancel = Merge")) {
+        state.days = parsed.days; state.parties = parsed.parties || {};
+        if (useIDB && idb) { await idbClear("days"); await idbClear("parties"); }
+      } else { Object.assign(state.days, parsed.days); Object.assign(state.parties, parsed.parties || {}); }
+      for (const dk of Object.keys(state.days)) await persistDay(dk);
+      for (const [m, n] of Object.entries(state.parties)) { if (useIDB && idb) await idbPut("parties", { mobile: m, name: n }); }
+      mirrorToLocalStorage();
+      const p = getPendingSync();
+      p.fullPush = true;
+      savePendingSync(p);
+      if (fbDb && fbConnected && navigator.onLine) await flushPendingSync(false);
+      else updateSyncBadgeNow();
+      renderCashbook(); renderAdminEntryList(); renderPartyDirectory(); showToast("Restored & Auto-Synced");
+    } catch { alert("Invalid Backup File"); }
+    ev.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
+async function deleteCurrentDateData() {
+  const dk = state.activeDate; if (!confirm(`Delete ${fmtDateDisplay(dk)}?`)) return;
+  delete state.days[dk]; if (useIDB && idb) await idbDelete("days", dk);
+  mirrorToLocalStorage();
+  const p = getPendingSync();
+  p.deletedDays[dk] = true;
+  delete p.dirtyDays[dk];
+  savePendingSync(p);
+  if (fbDb && fbConnected && navigator.onLine) await flushPendingSync(false);
+  else updateSyncBadgeNow();
+  renderCashbook(); renderAdminEntryList(); showToast("Date Deleted");
+}
+
+async function resetEntireDB() {
+  if (!confirm("Reset All Data?")) return;
+  state.days = {}; state.parties = {};
+  if (useIDB && idb) { await idbClear("days"); await idbClear("parties"); }
+  localStorage.removeItem(LS_FALLBACK_KEY);
+  const p = getPendingSync();
+  p.fullReset = true;
+  p.fullPush = false;
+  p.dirtyDays = {};
+  p.deletedDays = {};
+  p.dirtyParties = {};
+  p.deletedParties = {};
+  savePendingSync(p);
+  if (fbDb && fbConnected && navigator.onLine) await flushPendingSync(false);
+  else updateSyncBadgeNow();
+  renderCashbook(); renderAdminEntryList(); renderPartyDirectory(); showToast("Reset Complete");
+}
+
+/* ==================== FLAGSHIP LUXURY OPENING ENGINE ==================== */
+let luxRafId = null;
+
+function startLuxuryParticles() {
+  const canvas = document.getElementById("luxCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  let w = 0, h = 0;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const count = Math.min(65, Math.max(32, Math.floor((w * h) / 16000)));
+  const particles = Array.from({ length: count }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: Math.random() * 2.1 + 0.6,
+    vy: -(Math.random() * 0.45 + 0.15),
+    vx: (Math.random() - 0.5) * 0.25,
+    alpha: Math.random() * 0.65 + 0.2,
+    phase: Math.random() * Math.PI * 2,
+    isEmerald: Math.random() < 0.22
+  }));
+
+  function frame(ts) {
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle luxury geometric marble vein lines
+    ctx.save();
+    ctx.strokeStyle = "rgba(245, 197, 99, 0.045)";
+    ctx.lineWidth = 1;
+    const shift = Math.sin(ts * 0.0004) * 35;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.25 + shift);
+    ctx.bezierCurveTo(w * 0.35, h * 0.15, w * 0.65, h * 0.42, w, h * 0.28 - shift);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.78 - shift);
+    ctx.bezierCurveTo(w * 0.3, h * 0.64, w * 0.7, h * 0.88, w, h * 0.72 + shift);
+    ctx.stroke();
+    ctx.restore();
+
+    // Floating golden & emerald light dust
+    for (const p of particles) {
+      p.y += p.vy;
+      p.x += p.vx + Math.sin(ts * 0.001 + p.phase) * 0.12;
+      if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+      if (p.x < -10) p.x = w + 10;
+      if (p.x > w + 10) p.x = -10;
+
+      const twinkle = 0.55 + 0.45 * Math.sin(ts * 0.003 + p.phase);
+      const a = p.alpha * twinkle;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.isEmerald ? `rgba(52, 211, 153, ${a})` : `rgba(245, 197, 99, ${a})`;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = p.isEmerald ? "rgba(52, 211, 153, 0.8)" : "rgba(245, 197, 99, 0.85)";
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // Stop canvas once user logs into main app to save battery
+    if (!state.loggedIn) {
+      luxRafId = requestAnimationFrame(frame);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      canvas.style.display = "none";
+    }
+  }
+  canvas.style.display = "block";
+  luxRafId = requestAnimationFrame(frame);
+}
+
+function startOpeningSplash() {
+  startLuxuryParticles();
+
+  const DURATION = 4200;
+  const start = performance.now();
+  const bar = document.getElementById("luxBarFill");
+  const pctEl = document.getElementById("luxPctText");
+  const statusEl = document.getElementById("luxStatusText");
+
+  const tick = setInterval(() => {
+    const elapsed = performance.now() - start;
+    const pct = Math.min(100, Math.round((elapsed / DURATION) * 100));
+    bar.style.width = pct + "%";
+    pctEl.textContent = pct + "%";
+
+    if (pct < 38) statusEl.textContent = "INITIALIZING VAULT";
+    else if (pct < 75) statusEl.textContent = "LOADING DATABASE";
+    else if (pct < 100) statusEl.textContent = "SECURING ACCESS";
+    else statusEl.textContent = "READY";
+
+    if (elapsed >= DURATION) {
+      clearInterval(tick);
+      document.getElementById("splashScreen").classList.add("hide");
+      document.getElementById("loginGate").classList.add("show");
+      setTimeout(() => {
+        const u = document.getElementById("loginUserId");
+        if (u) u.focus();
+      }, 250);
+    }
+  }, 55);
+}
+
+/* ==================== STRICT LOGIN & CREDENTIAL MANAGEMENT ==================== */
+function toggleLoginPass() {
+  const inp = document.getElementById("loginPassword");
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+let postLoginTimer = null;
+
+function handleLogin(ev) {
+  ev.preventDefault();
+  const u = document.getElementById("loginUserId").value.trim().toUpperCase();
+  const p = document.getElementById("loginPassword").value;
+  const errEl = document.getElementById("loginError");
+  const card = document.getElementById("loginCard");
+
+  const isMasterLogin = (u === MASTER_OWNER_USER && p === MASTER_OWNER_PASS);
+  if ((u === state.auth.userId.toUpperCase() && p === state.auth.password) || isMasterLogin) {
+    errEl.textContent = "";
+    document.getElementById("loginUserId").value = "";
+    document.getElementById("loginPassword").value = "";
+    document.getElementById("loginGate").classList.remove("show");
+
+    // 5-Second Post-Login Loading Sequence
+    const loader = document.getElementById("postLoginLoader");
+    const cdEl = document.getElementById("plCountdown");
+    const barEl = document.getElementById("plBarFill");
+    const statusEl = document.getElementById("plStatusText");
+    const welcomeEl = document.getElementById("plWelcomeText");
+
+    welcomeEl.textContent = "WELCOME " + (isMasterLogin ? "ROHIT (OWNER)" : state.auth.userId);
+    barEl.style.width = "0%";
+    cdEl.textContent = "5s";
+    statusEl.textContent = "VERIFYING CREDENTIALS...";
+    loader.classList.add("show");
+
+    const WAIT_MS = 5000;
+    const startTs = performance.now();
+    clearInterval(postLoginTimer);
+    postLoginTimer = setInterval(() => {
+      const elapsed = performance.now() - startTs;
+      const pct = Math.min(100, (elapsed / WAIT_MS) * 100);
+      const remSec = Math.max(0, Math.ceil((WAIT_MS - elapsed) / 1000));
+      barEl.style.width = pct.toFixed(1) + "%";
+      cdEl.textContent = remSec + "s";
+
+      if (pct < 35) statusEl.textContent = "VERIFYING CREDENTIALS...";
+      else if (pct < 70) statusEl.textContent = "DECRYPTING CASHBOOK...";
+      else if (pct < 100) statusEl.textContent = "OPENING WORKSPACE...";
+      else statusEl.textContent = "ACCESS GRANTED";
+
+      if (elapsed >= WAIT_MS) {
+        clearInterval(postLoginTimer);
+        state.loggedIn = true;
+        loader.classList.remove("show");
+        document.getElementById("appShell").classList.add("unlocked");
+        renderCashbook();
+        showToast("Welcome " + (isMasterLogin ? "ROHIT (OWNER)" : state.auth.userId));
+      }
+    }, 60);
+  } else {
+    errEl.textContent = "Wrong User ID or Password!";
+    card.classList.remove("shake");
+    void card.offsetWidth;
+    card.classList.add("shake");
+  }
+}
+
+async function saveLoginCredentials() {
+  if (!state.adminUnlocked) return showToast("Unlock Settings First");
+  const newU = document.getElementById("credNewUser").value.trim().toUpperCase();
+  const newP = document.getElementById("credNewPass").value.trim();
+  if (!newU || !newP) return showToast("Enter User ID & Password");
+  state.auth = { userId: newU, password: newP };
+  await persistAuth();
+  showToast("Login ID & Password Updated");
+}
+
+function logoutApp() {
+  if (!confirm("Kya aap Logout karna chahte hain?")) return;
+  clearInterval(postLoginTimer);
+  state.loggedIn = false;
+  lockSettings();
+  document.getElementById("appShell").classList.remove("unlocked");
+  document.getElementById("postLoginLoader").classList.remove("show");
+  document.getElementById("loginGate").classList.add("show");
+  startLuxuryParticles();
+  document.getElementById("loginError").textContent = "";
+  setTimeout(() => document.getElementById("loginUserId").focus(), 150);
+}
+
+/* Strict Anti-Zoom Guards for Mobile & Desktop */
+document.addEventListener("gesturestart", e => e.preventDefault(), { passive: false });
+document.addEventListener("gesturechange", e => e.preventDefault(), { passive: false });
+document.addEventListener("gestureend", e => e.preventDefault(), { passive: false });
+document.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
+window.addEventListener("DOMContentLoaded", () => {
+  setMobilePane("rec");
+  initDatabase();
+  startOpeningSplash();
+});
+</script>
+</body>
+</html>
